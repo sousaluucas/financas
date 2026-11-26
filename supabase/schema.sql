@@ -283,3 +283,8 @@ begin
                            'cartao_encontrado', v_cartao is not null, 'duplicada', v_id is null);
 end $$;
 grant execute on function registrar_compra(text, text, text, int, text) to anon, authenticated;
+
+-- ---------- Permissões para usuários logados (as regras acima continuam valendo) ----------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
