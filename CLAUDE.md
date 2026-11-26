@@ -1,0 +1,31 @@
+# App de Finanças — regras do projeto
+
+App web pessoal do Lucas e da Patrícia, substitui a planilha mensal do Google Sheets.
+Tudo em português do Brasil. Valores em R$ com vírgula decimal.
+
+## Stack
+- Front-end estático, sem etapa de build: HTML + ES modules + Preact/htm via CDN. Publicado no GitHub Pages.
+- Banco e login: Supabase (`supabase/schema.sql`). Configuração pública em `config.js` (URL + chave publishable; nunca a service_role).
+- Responsivo: celular (abas embaixo), iPad/computador (menu lateral, quadros lado a lado). Instalável na tela inicial.
+
+## Abas (nesta ordem)
+Início · Orçamento · Cartão (sub-abas: Cartão fixo [padrão] e Fatura) · Receber · Análise.
+
+## Regras de negócio
+- **Disponível no mês** = saldos das contas + salários ainda não recebidos + devedores ainda não pagos − contas do Orçamento ainda não pagas.
+- **Por semana** = disponível ÷ semanas restantes do mês (arredondar para cima, mínimo 1).
+- **Saldos** são sempre editados à mão (Pix etc. mudam o saldo). Marcar conta paga ou salário recebido NÃO mexe no saldo.
+- **Orçamento**: ordenado pelo valor a pagar, do maior para o menor (pagas valem 0 e vão para o fim). Linha "Cartão Fixo" = soma do que falta lançar no Cartão fixo. Linhas de cartão = fatura do cartão.
+- Quando o saldo do mês fica negativo e há investimento, sugerir reduzir o investimento até zerar. Saldo positivo em verde, negativo em vermelho.
+- **Cartão fixo**: itens editáveis; "lançado" = já caiu na fatura. **Verba** (ex.: Gasolina R$ 1.000): falta = verba − abastecimentos; compras em posto são abatidas sozinhas.
+- **Compra dividida**: na fatura entra o valor cheio; cada amigo vira devedor parcelado ligado ao fixo (`devedores.fixo_id`). Em Custo de Vida e Análise entra só a parte do Lucas.
+- **Custo de Vida** = contas do Orçamento (sem Investimento e sem linhas de cartão) + Cartão fixo (verba cheia; sem "Parcelado terceiros"; dividida = só a sua parte). Mostrar renda (soma dos salários), % da renda, parte do cartão fixo, essencial × não essencial e categorias com %.
+- **Análise**: só o que é do Lucas (exclui parcelado de terceiros; divididas pela parte dele). Parcelados próprios: por mês, falta pagar no total, última e penúltima parcela; gráfico por mês clicável que filtra a lista.
+- **Devedores**: recorrência mensal | parcelado | avulso. A virada de mês **nunca apaga devedor**.
+- **Virada de mês**: copia tudo para o mês seguinte; desmarca fixos/contas/salários; zera saldos; faturas começam em 0; verba volta cheia; parcelas avançam e as que terminaram saem; contas com `repete=false` não vão; devedores mensais e parcelados voltam como não pagos, avulsos ficam como estão.
+- **Atalhos do iPhone**: notificação do C6 → função `registrar_compra` (token da casa). Menu: À vista | Parcelado (n vezes) | É de outra pessoa | Dividida | Não lançar. Sem resposta → "revisar". Estornos não têm notificação: botão Estornar + conferência com a fatura.
+- Cartões: final 3800 = C6 Lucas, 9397 = C6 Paty, 5402 = C6 Natura.
+
+## Visual
+Limpo e minimalista, fonte Inter, fundo #F6F7FB, cartões brancos. Destaque índigo #4F46E5. Quadro do disponível no Início é preto (#15181D).
+Etiquetas coloridas (fundo claro + texto escuro do mesmo tom) para categoria, tipo, tipo de pagamento, cartão e pessoa.
