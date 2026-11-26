@@ -1,0 +1,3 @@
+# arquivos com dados pessoais nunca vão para o repositório
+*dados*.sql
+*.local.*

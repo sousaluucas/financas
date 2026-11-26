@@ -1,0 +1,100 @@
+import { html, useState, brl, num, Tag, NOMES_MES } from '../lib.js';
+import { calcular } from '../calc.js';
+import { atualizar, inserir, remover } from '../dados.js';
+import { Check, CampoValor, Folha, Escolha, Interruptor, TagTipo, TagCat, BotaoExcluir } from '../componentes.js';
+
+const TIPOS = ['Essencial', 'Não essencial', 'Investimento', 'Cartão'];
+
+export function Orcamento({ d }) {
+  const c = calcular(d);
+  const [editando, setEditando] = useState(null); // id | 'nova' | null
+  const [ordem, setOrdem] = useState(null);
+
+  // ordena pelo valor a pagar (maior primeiro); a ordem só muda quando você marca/desmarca, não enquanto digita
+  const ordenar = () => [...d.orcamento].sort((a, b) => c.aPagarOrc(b) - c.aPagarOrc(a)).map((o) => o.id);
+  const ids = ordem && ordem.length === d.orcamento.length && ordem.every((id) => d.orcamento.some((o) => o.id === id)) ? ordem : ordenar();
+  const linhas = ids.map((id) => d.orcamento.find((o) => o.id === id)).filter(Boolean);
+
+  const saldo = c.disponivel;
+  const inv = d.orcamento.find((o) => o.tipo === 'Investimento' && !o.pago && Number(o.valor) > 0);
+  const sugerido = inv ? Math.max(0, Number(inv.valor) + saldo) : 0;
+  const pagas = d.orcamento.filter((o) => o.pago).length;
+
+  return html`
+    <div class="topo">
+      <div><span class="sub">Contas de ${NOMES_MES[d.mes.mes - 1]}</span><h1>Orçamento</h1></div>
+      <button class="btn" onClick=${() => setEditando('nova')}>+ Nova</button>
+    </div>
+    <div class="grade">
+      <section class="card">
+        <div class="mini">
+          <div><span>Falta pagar · ${pagas}/${d.orcamento.length} pagas</span><b>${brl(c.contasAPagar)}</b></div>
+          <div><span>Saldo do mês</span><b style=${{ color: saldo < -0.004 ? 'var(--vermelho)' : 'var(--verde)' }}>${brl(saldo)}</b></div>
+        </div>
+        <div class="mini">
+          ${d.saldos.map((s) => html`<div style="background:var(--acento-claro)"><span style="color:var(--acento-escuro)">${s.nome}</span>
+            <${CampoValor} valor=${s.valor} cor="#1E1B4B" onSalvar=${(v) => atualizar('saldos', s.id, { valor: v })} /></div>`)}
+        </div>
+        ${saldo < -0.004 && inv && html`<div class="alerta ruim">
+          <span>O mês fecha negativo. Investindo ${brl(sugerido)} em vez de ${brl(inv.valor)}, o saldo fica em R$ 0,00.</span>
+          <button class="btn perigo-cheio" onClick=${() => atualizar('orcamento', inv.id, { valor: Math.round(sugerido * 100) / 100 })}>Ajustar investimento para ${brl(sugerido)}</button>
+        </div>`}
+        <span class="muted">Pagou uma conta? Marque aqui e atualize o saldo da conta acima. Toque no valor para editar.</span>
+      </section>
+
+      <section class="card">
+        <div class="lista">
+          ${linhas.map((o) => {
+            const v = c.valorOrc(o);
+            const auto = o.auto === 'fixo' ? 'soma do fixo' : o.auto === 'fatura' ? (o.valor_manual ? 'fatura · valor manual' : 'fatura · compras capturadas') : null;
+            return html`<div class="item" key=${o.id}>
+              <div class="info" onClick=${() => setEditando(o.id)}>
+                <span class="desc">${o.descricao}</span>
+                <span class="tags"><${TagCat} c=${c.catPorId[o.categoria_id]} />
+                  ${(!c.catPorId[o.categoria_id] || c.catPorId[o.categoria_id].nome !== o.tipo) && html`<${TagTipo} t=${o.tipo} />`}
+                  ${auto && html`<${Tag} t=${auto} bg="#EEF0FF" fg="#4338CA" />`}</span>
+              </div>
+              <${CampoValor} valor=${o.pago ? 0 : v} desabilitado=${o.pago || o.auto === 'fixo'} cor=${o.pago ? 'var(--apagado)' : undefined}
+                onSalvar=${(n) => atualizar('orcamento', o.id, o.auto === 'fatura' ? { valor: n, valor_manual: true } : { valor: n })} />
+              <${Check} on=${o.pago} rotulo="Marcar como paga" onClick=${() => { atualizar('orcamento', o.id, { pago: !o.pago }); setOrdem(null); }} />
+            </div>`;
+          })}
+        </div>
+      </section>
+    </div>
+    ${editando && html`<${EditarConta} d=${d} c=${c} conta=${editando === 'nova' ? null : d.orcamento.find((o) => o.id === editando)} onFechar=${() => { setEditando(null); setOrdem(null); }} />`}`;
+}
+
+function EditarConta({ d, c, conta, onFechar }) {
+  const nova = !conta;
+  const [f, setF] = useState(() => conta ? { ...conta, valorTxt: String(conta.valor).replace('.', ',') }
+    : { descricao: '', valorTxt: '', categoria_id: null, tipo: 'Essencial', repete: false });
+  const set = (p) => setF({ ...f, ...p });
+  const cats = d.categorias;
+
+  const salvar = async () => {
+    if (!f.descricao.trim()) return;
+    const dados = { descricao: f.descricao.trim(), categoria_id: f.categoria_id, tipo: f.tipo, repete: f.repete };
+    if (f.auto !== 'fixo') dados.valor = num(f.valorTxt);
+    if (f.auto === 'fatura') dados.valor_manual = f.valor_manual;
+    if (nova) await inserir('orcamento', dados); else await atualizar('orcamento', conta.id, dados);
+    onFechar();
+  };
+
+  return html`<${Folha} titulo=${nova ? 'Nova conta' : 'Editar conta'} onFechar=${onFechar}>
+    <label class="rotulo">Descrição<input class="entrada" value=${f.descricao} placeholder="Ex.: IPTU, Dentista…" onInput=${(e) => set({ descricao: e.target.value })} /></label>
+    ${f.auto === 'fixo' ? html`<span class="muted">O valor desta linha é a soma do que ainda falta lançar no Cartão fixo (${brl(c.totalFixoALancar)}).</span>`
+      : html`<label class="rotulo">Valor<input class="entrada" inputmode="decimal" placeholder="R$ 0,00" value=${f.valorTxt} onInput=${(e) => set({ valorTxt: e.target.value })} /></label>`}
+    ${f.auto === 'fatura' && html`<div class="interruptor"><span>Usar o valor que eu digitei<br /><span class="muted">${f.valor_manual ? 'Desligue para usar a soma das compras capturadas' : 'Agora: soma das compras capturadas (' + brl(c.comprasDoCartao(f.cartao_id)) + ')'}</span></span>
+      <${Interruptor} on=${f.valor_manual} rotulo="Usar valor digitado" onClick=${() => set({ valor_manual: !f.valor_manual })} /></div>`}
+    <${Escolha} rotulo="Categoria" valor=${f.categoria_id} onEscolher=${(v) => {
+      const cat = cats.find((x) => x.id === v); set({ categoria_id: v, tipo: cat && nova ? cat.tipo_padrao : f.tipo });
+    }} opcoes=${cats.map((x) => ({ valor: x.id, rotulo: x.nome }))} />
+    <${Escolha} rotulo="Tipo" valor=${f.tipo} onEscolher=${(v) => set({ tipo: v })} opcoes=${TIPOS} />
+    <div class="interruptor"><span>Repete todo mês<br /><span class="muted">${f.repete ? 'Passa para o próximo mês na virada' : 'Só neste mês; não vai para a virada'}</span></span>
+      <${Interruptor} on=${f.repete} rotulo="Repete todo mês" onClick=${() => set({ repete: !f.repete })} /></div>
+    <button class="btn" onClick=${salvar}>${nova ? 'Adicionar ao mês' : 'Salvar'}</button>
+    ${!nova && !conta.auto && html`<${BotaoExcluir} confirmar=${`Excluir “${conta.descricao}”? Ela sai deste mês e não vai para os próximos.`}
+      onExcluir=${async () => { await remover('orcamento', conta.id); onFechar(); }} />`}
+  <//>`;
+}
