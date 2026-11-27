@@ -1,11 +1,11 @@
-import { html, useState, brl, NOMES_MES } from '../lib.js';
+import { html, brl, NOMES_MES } from '../lib.js';
 import { calcular } from '../calc.js';
 import { Virada } from './virada.js';
 import { Atalho } from './atalho.js';
+import { CustoPorCategoria } from './custo.js';
 import { carregar } from '../dados.js';
 
 export function Inicio({ d, aba, ir }) {
-  const [aberta, setAberta] = useState(null);
   if (aba === 'inicio/virar') return html`<${Virada} d=${d} ir=${ir} />`;
   if (aba === 'inicio/atalho') return html`<${Atalho} d=${d} />`;
   const c = calcular(d);
@@ -14,7 +14,6 @@ export function Inicio({ d, aba, ir }) {
   const pctRenda = c.renda > 0 ? Math.round((c.custoVida / c.renda) * 100) : 0;
   const pctFixo = c.custoVida > 0 ? Math.round((c.custoFixo / c.custoVida) * 100) : 0;
   const pctEss = c.custoVida > 0 ? (c.custoEssencial / c.custoVida) * 100 : 0;
-  const max = c.porCategoria.length ? c.porCategoria[0].total : 1;
 
   return html`
     <div class="topo">
@@ -51,24 +50,6 @@ export function Inicio({ d, aba, ir }) {
         </div>
       </section>
 
-      <section class="card" style="grid-column:1/-1">
-        <div class="linha-titulo"><h2>Custo de Vida por categoria</h2><span class="muted">toque para ver os lançamentos</span></div>
-        <div class="lista">
-          ${c.porCategoria.map((g) => html`<div style="border-bottom:1px solid var(--linha)">
-            <button onClick=${() => setAberta(aberta === g.id ? null : g.id)} aria-expanded=${aberta === g.id}
-              style="width:100%;display:flex;align-items:center;gap:10px;background:none;border:none;padding:10px 0;cursor:pointer;text-align:left">
-              <span style="flex:1;display:flex;flex-direction:column;gap:6px">
-                <span style="font-size:14px;font-weight:500">${g.nome} <span class="muted">${g.pct}%</span></span>
-                <span class="barra"><div style=${{ width: (g.total / max) * 100 + '%' }}></div></span>
-              </span>
-              <span class="valor">${brl(g.total)}</span><span class="muted">${aberta === g.id ? '▴' : '▾'}</span>
-            </button>
-            ${aberta === g.id && html`<div style="display:flex;flex-direction:column;gap:6px;padding:0 0 12px 10px">
-              ${g.itens.map((i) => html`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#3F4652">
-                <span>${i.desc} <span class="muted">· ${i.origem}</span></span><span>${brl(i.valor)}</span></div>`)}
-            </div>`}
-          </div>`)}
-        </div>
-      </section>
+      <${CustoPorCategoria} c=${c} estilo="grid-column:1/-1" />
     </div>`;
 }

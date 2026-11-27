@@ -127,6 +127,7 @@ function EditarFixo({ d, c, fixo, onFechar }) {
       <label class="rotulo">Parcela atual<input class="entrada" inputmode="numeric" value=${f.parcela_atual || ''} onInput=${(e) => set({ parcela_atual: e.target.value })} /></label>
       <label class="rotulo">Total de parcelas<input class="entrada" inputmode="numeric" value=${f.parcelas_total || ''} onInput=${(e) => set({ parcelas_total: e.target.value })} /></label></div>`}
     <${Escolha} rotulo="Categoria" valor=${f.categoria_id} onEscolher=${(v) => set({ categoria_id: v })} opcoes=${d.categorias.map((x) => ({ valor: x.id, rotulo: x.nome }))} />
+    <a href="#analise/categorias" style="font-size:13px;font-weight:600;margin-top:-6px">+ Cadastrar ou editar categorias</a>
     <${Escolha} rotulo="Tipo" valor=${f.essencial ? 'Essencial' : 'Não essencial'} onEscolher=${(v) => set({ essencial: v === 'Essencial' })} opcoes=${['Essencial', 'Não essencial']} />
     <div class="interruptor"><span>Verba do mês<br /><span class="muted">Ex.: Gasolina — você define um valor e vai abatendo</span></span>
       <${Interruptor} on=${f.verba} rotulo="Verba do mês" onClick=${() => set({ verba: !f.verba })} /></div>

@@ -86,3 +86,30 @@ export function agrupar(itens, catPorId, total) {
     })
     .sort((a, b) => b.total - a.total);
 }
+
+// Projeção do Custo de Vida para os próximos meses (mês 0 = mês atual).
+// Supõe que contas que se repetem e fixos recorrentes mantêm o valor; parcelados próprios saem quando terminam.
+export function projetar(d, c, meses = 12) {
+  const fixos = d.fixos.filter((f) => f.tipo_pagamento !== 'Parcelado terceiros');
+  const contas = d.orcamento.filter((o) => !o.auto && o.tipo !== 'Investimento' && o.tipo !== 'Cartão');
+  return Array.from({ length: meses }, (_, k) => {
+    const itens = [];
+    contas.forEach((o) => {
+      if (k > 0 && !o.repete) return;
+      itens.push({ desc: o.descricao, origem: 'Orçamento', valor: Number(o.valor), categoria_id: o.categoria_id, essencial: o.tipo === 'Essencial' });
+    });
+    fixos.forEach((f) => {
+      let nota = '';
+      if (f.parcelas_total) {
+        const pa = (f.parcela_atual || 1) + k;
+        if (pa > f.parcelas_total) return;
+        nota = ` · ${pa}/${f.parcelas_total}`;
+      }
+      const v = f.verba ? Number(f.valor) : c.minhaParte(f);
+      if (v <= 0) return;
+      itens.push({ desc: f.descricao + (c.dividida(f) ? ' (sua parte)' : '') + nota, origem: 'Cartão fixo', valor: v, categoria_id: f.categoria_id, essencial: f.essencial });
+    });
+    itens.sort((a, b) => b.valor - a.valor);
+    return { k, itens, total: itens.reduce((s, i) => s + i.valor, 0) };
+  });
+}

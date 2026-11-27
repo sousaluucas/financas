@@ -8,12 +8,16 @@ const TIPOS = ['Essencial', 'Não essencial', 'Investimento', 'Cartão'];
 export function Orcamento({ d }) {
   const c = calcular(d);
   const [editando, setEditando] = useState(null); // id | 'nova' | null
-  const [ordem, setOrdem] = useState(null);
+  const setOrdem = () => {};
 
-  // ordena pelo valor a pagar (maior primeiro); a ordem só muda quando você marca/desmarca, não enquanto digita
-  const ordenar = () => [...d.orcamento].sort((a, b) => c.aPagarOrc(b) - c.aPagarOrc(a)).map((o) => o.id);
-  const ids = ordem && ordem.length === d.orcamento.length && ordem.every((id) => d.orcamento.some((o) => o.id === id)) ? ordem : ordenar();
-  const linhas = ids.map((id) => d.orcamento.find((o) => o.id === id)).filter(Boolean);
+  // agrupa por categoria: Cartão primeiro, depois as de maior total a pagar; dentro do grupo, maior valor a pagar primeiro
+  const grupos = {};
+  d.orcamento.forEach((o) => { const k = o.categoria_id || 'sem'; (grupos[k] = grupos[k] || []).push(o); });
+  const listaGrupos = Object.entries(grupos).map(([k, itens]) => {
+    const cat = c.catPorId[k];
+    return { k, cat, itens: itens.sort((a, b) => c.aPagarOrc(b) - c.aPagarOrc(a) || a.descricao.localeCompare(b.descricao)),
+      total: itens.reduce((s, o) => s + c.aPagarOrc(o), 0), cartao: cat ? cat.nome === 'Cartão' : false };
+  }).sort((a, b) => (b.cartao - a.cartao) || b.total - a.total);
 
   const saldo = c.disponivel;
   const inv = d.orcamento.find((o) => o.tipo === 'Investimento' && !o.pago && Number(o.valor) > 0);
@@ -23,7 +27,8 @@ export function Orcamento({ d }) {
   return html`
     <div class="topo">
       <div><span class="sub">Contas de ${NOMES_MES[d.mes.mes - 1]}</span><h1>Orçamento</h1></div>
-      <button class="btn" onClick=${() => setEditando('nova')}>+ Nova</button>
+      <div style="display:flex;gap:8px"><a class="btn sec" href="#analise/categorias">Categorias</a>
+      <button class="btn" onClick=${() => setEditando('nova')}>+ Nova</button></div>
     </div>
     <div class="grade">
       <section class="card">
@@ -42,25 +47,24 @@ export function Orcamento({ d }) {
         <span class="muted">Pagou uma conta? Marque aqui e atualize o saldo da conta acima. Toque no valor para editar.</span>
       </section>
 
-      <section class="card">
+      ${listaGrupos.map((g) => html`<section class="card" key=${g.k}>
+        <div class="linha-titulo">${g.cat ? html`<${Tag} t=${g.cat.nome} bg=${g.cat.cor_bg} fg=${g.cat.cor_fg} />` : html`<${Tag} t="Sem categoria" />`}
+          <span class="muted">a pagar <b style="color:var(--tinta);font-size:14px">${brl(g.total)}</b></span></div>
         <div class="lista">
-          ${linhas.map((o) => {
+          ${g.itens.map((o) => {
             const v = c.valorOrc(o);
-            const auto = o.auto === 'fixo' ? 'soma do fixo' : o.auto === 'fatura' ? (o.valor_manual ? 'fatura · valor manual' : 'fatura · compras capturadas') : null;
             return html`<div class="item" key=${o.id}>
               <div class="info" onClick=${() => setEditando(o.id)}>
                 <span class="desc">${o.descricao}</span>
-                <span class="tags"><${TagCat} c=${c.catPorId[o.categoria_id]} />
-                  ${(!c.catPorId[o.categoria_id] || c.catPorId[o.categoria_id].nome !== o.tipo) && html`<${TagTipo} t=${o.tipo} />`}
-                  ${auto && html`<${Tag} t=${auto} bg="#EEF0FF" fg="#4338CA" />`}</span>
+                ${o.tipo !== 'Cartão' && (!g.cat || g.cat.nome !== o.tipo) && html`<span class="tags"><${TagTipo} t=${o.tipo} /></span>`}
               </div>
               <${CampoValor} valor=${o.pago ? 0 : v} desabilitado=${o.pago || o.auto === 'fixo'} cor=${o.pago ? 'var(--apagado)' : undefined}
                 onSalvar=${(n) => atualizar('orcamento', o.id, o.auto === 'fatura' ? { valor: n, valor_manual: true } : { valor: n })} />
-              <${Check} on=${o.pago} rotulo="Marcar como paga" onClick=${() => { atualizar('orcamento', o.id, { pago: !o.pago }); setOrdem(null); }} />
+              <${Check} on=${o.pago} rotulo="Marcar como paga" onClick=${() => atualizar('orcamento', o.id, { pago: !o.pago })} />
             </div>`;
           })}
         </div>
-      </section>
+      </section>`)}
     </div>
     ${editando && html`<${EditarConta} d=${d} c=${c} conta=${editando === 'nova' ? null : d.orcamento.find((o) => o.id === editando)} onFechar=${() => { setEditando(null); setOrdem(null); }} />`}`;
 }
@@ -90,6 +94,7 @@ function EditarConta({ d, c, conta, onFechar }) {
     <${Escolha} rotulo="Categoria" valor=${f.categoria_id} onEscolher=${(v) => {
       const cat = cats.find((x) => x.id === v); set({ categoria_id: v, tipo: cat && nova ? cat.tipo_padrao : f.tipo });
     }} opcoes=${cats.map((x) => ({ valor: x.id, rotulo: x.nome }))} />
+    <a href="#analise/categorias" style="font-size:13px;font-weight:600;margin-top:-6px">+ Cadastrar ou editar categorias</a>
     <${Escolha} rotulo="Tipo" valor=${f.tipo} onEscolher=${(v) => set({ tipo: v })} opcoes=${TIPOS} />
     <div class="interruptor"><span>Repete todo mês<br /><span class="muted">${f.repete ? 'Passa para o próximo mês na virada' : 'Só neste mês; não vai para a virada'}</span></span>
       <${Interruptor} on=${f.repete} rotulo="Repete todo mês" onClick=${() => set({ repete: !f.repete })} /></div>

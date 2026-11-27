@@ -6,6 +6,7 @@ import { Check, CampoValor, Folha, Escolha, Interruptor, BotaoExcluir } from '..
 export function Receber({ d }) {
   const c = calcular(d);
   const [editando, setEditando] = useState(null);
+  const [ganho, setGanho] = useState(null);
   const pes = Object.fromEntries(d.pessoas.map((p) => [p.id, p]));
   const devs = [...d.devedores].sort((a, b) => (a.pago - b.pago) || ((pes[a.pessoa_id] || {}).nome || '').localeCompare((pes[b.pessoa_id] || {}).nome || ''));
   const rec = (x) => x.recorrencia === 'mensal' ? 'mensal' : x.recorrencia === 'parcelado' ? `${x.parcela_atual || 1}/${x.parcelas_total || '?'}` + (x.fixo_id ? ' · dividida' : '') : 'avulso';
@@ -17,14 +18,15 @@ export function Receber({ d }) {
         <div class="linha-titulo"><h2>Ganhos</h2><span class="muted">a receber ${brl(c.ganhosAReceber + c.devedoresAReceber)}</span></div>
         <div class="lista">
           ${[...d.ganhos].sort((a, b) => a.ordem - b.ordem).map((g) => html`<div class="item" key=${g.id}>
-            <div class="info"><span class="desc">${g.descricao}</span></div>
+            <div class="info" onClick=${() => setGanho(g.id)}><span class="desc">${g.descricao}</span></div>
             <${CampoValor} valor=${g.valor} cor=${g.recebido ? 'var(--apagado)' : undefined} onSalvar=${(v) => atualizar('ganhos', g.id, { valor: v })} />
             <${Check} on=${g.recebido} rotulo="Marcar como recebido" onClick=${() => atualizar('ganhos', g.id, { recebido: !g.recebido })} />
           </div>`)}
           <div class="item"><div class="info"><span class="desc">Devedores</span><span class="muted" style="color:var(--acento)">soma automática da lista abaixo</span></div>
             <span class="valor">${brl(c.devedoresAReceber)}</span><span style="width:26px"></span></div>
         </div>
-        <button class="btn claro" onClick=${async () => { await inserir('ganhos', { descricao: 'Novo ganho', valor: 0, ordem: d.ganhos.length }); }}>+ Ganho</button>
+        <span class="muted">Toque no nome de um ganho para renomear ou excluir.</span>
+        <button class="btn claro" onClick=${() => setGanho('novo')}>+ Ganho</button>
       </section>
 
       <section class="card">
@@ -49,6 +51,7 @@ export function Receber({ d }) {
         </div>
       </section>
     </div>
+    ${ganho && html`<${EditarGanho} d=${d} g=${ganho === 'novo' ? null : d.ganhos.find((x) => x.id === ganho)} onFechar=${() => setGanho(null)} />`}
     ${editando && html`<${EditarDevedor} d=${d} dev=${editando === 'novo' ? null : d.devedores.find((x) => x.id === editando)} onFechar=${() => setEditando(null)} />`}`;
 }
 
@@ -92,5 +95,24 @@ export function EditarDevedor({ d, dev, onFechar, padrao = {} }) {
     <button class="btn" onClick=${salvar}>${novo ? 'Adicionar' : 'Salvar'}</button>
     ${!novo && html`<${BotaoExcluir} confirmar="Excluir este lançamento? Os outros lançamentos da mesma pessoa continuam."
       onExcluir=${async () => { await remover('devedores', dev.id); onFechar(); }} />`}
+  <//>`;
+}
+
+function EditarGanho({ d, g, onFechar }) {
+  const novo = !g;
+  const [desc, setDesc] = useState(g ? g.descricao : '');
+  const [valor, setValor] = useState(g ? String(g.valor).replace('.', ',') : '');
+  const salvar = async () => {
+    if (!desc.trim()) return;
+    if (novo) await inserir('ganhos', { descricao: desc.trim(), valor: num(valor), ordem: d.ganhos.length });
+    else await atualizar('ganhos', g.id, { descricao: desc.trim(), valor: num(valor) });
+    onFechar();
+  };
+  return html`<${Folha} titulo=${novo ? 'Novo ganho' : 'Editar ganho'} onFechar=${onFechar}>
+    <label class="rotulo">Descrição<input class="entrada" placeholder="Ex.: 13º salário, Freela" value=${desc} onInput=${(e) => setDesc(e.target.value)} /></label>
+    <label class="rotulo">Valor<input class="entrada" inputmode="decimal" placeholder="R$ 0,00" value=${valor} onInput=${(e) => setValor(e.target.value)} /></label>
+    <button class="btn" onClick=${salvar}>${novo ? 'Adicionar' : 'Salvar'}</button>
+    ${!novo && html`<${BotaoExcluir} confirmar=${`Excluir o ganho “${g.descricao}”? Ele sai deste mês e dos próximos.`}
+      onExcluir=${async () => { await remover('ganhos', g.id); onFechar(); }} />`}
   <//>`;
 }

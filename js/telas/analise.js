@@ -1,19 +1,15 @@
 import { html, useState, brl, Tag, CORES, MES_CURTO, NOMES_MES } from '../lib.js';
-import { calcular, agrupar } from '../calc.js';
+import { calcular, projetar } from '../calc.js';
+import { CustoPorCategoria } from './custo.js';
 import { atualizar, inserir, remover } from '../dados.js';
 import { Escolha, Folha, BotaoExcluir } from '../componentes.js';
 
 export function Analise({ d, aba, ir }) {
-  const [fonte, setFonte] = useState('Tudo');
-  const [aberta, setAberta] = useState(null);
   const [mesSel, setMesSel] = useState(0);
+  const [projSel, setProjSel] = useState(0);
   if (aba === 'analise/categorias') return html`<${Categorias} d=${d} ir=${ir} />`;
   const c = calcular(d);
 
-  const itens = c.itensCusto.filter((i) => fonte === 'Tudo' || i.origem === fonte);
-  const total = itens.reduce((s, i) => s + i.valor, 0);
-  const grupos = agrupar(itens, c.catPorId, total);
-  const max = grupos.length ? grupos[0].total : 1;
 
   const P = c.parcelados;
   const pMes = P.reduce((s, p) => s + p.valor, 0);
@@ -26,26 +22,32 @@ export function Analise({ d, aba, ir }) {
   const k = Math.min(mesSel, meses.length - 1);
   const ant = k > 0 ? meses[k - 1] : null;
   const ativos = P.filter((p) => p.pa + k <= p.pt);
+  const proj = projetar(d, c, 12);
+  const pMax = Math.max(1, ...proj.map((m) => m.total));
+  const pk = proj[projSel];
+  const nomeMes = (k) => NOMES_MES[(d.mes.mes - 1 + k) % 12] + ' de ' + (d.mes.ano + Math.floor((d.mes.mes - 1 + k) / 12));
 
   return html`
     <div class="topo"><div><span class="sub">${NOMES_MES[d.mes.mes - 1]} de ${d.mes.ano}</span><h1>Análise</h1></div>
       <button class="btn sec" onClick=${() => ir('analise/categorias')}>Categorias</button></div>
     <div class="grade">
+      <${CustoPorCategoria} c=${c} titulo="Gasto por categoria" />
+
       <section class="card">
-        <div class="linha-titulo"><h2>Gasto por categoria</h2><b style="font-size:14px">${brl(total)}</b></div>
-        <div class="chips">${['Tudo', 'Orçamento', 'Cartão fixo'].map((t) => html`<button class=${'chip' + (fonte === t ? ' on' : '')} onClick=${() => { setFonte(t); setAberta(null); }}>${t}</button>`)}</div>
-        <span class="muted">Só o que é seu: parcelados de terceiros ficam de fora e compras divididas entram só com a sua parte.</span>
-        <div class="lista">${grupos.map((g) => html`<div style="border-bottom:1px solid var(--linha)">
-          <button onClick=${() => setAberta(aberta === g.id ? null : g.id)} aria-expanded=${aberta === g.id} title=${g.nome + ': ' + brl(g.total)}
-            style="width:100%;display:flex;flex-direction:column;gap:6px;background:none;border:none;padding:10px 0;cursor:pointer;text-align:left">
-            <span style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <span style="display:flex;align-items:center;gap:6px"><${Tag} t=${g.nome} bg=${g.bg} fg=${g.fg} /><span class="muted">${g.pct}%</span></span>
-              <span class="valor">${brl(g.total)}</span></span>
-            <span class="barra" style="height:10px"><div style=${{ width: (g.total / max) * 100 + '%' }}></div></span>
-          </button>
-          ${aberta === g.id && html`<div style="display:flex;flex-direction:column;gap:6px;padding:0 0 12px 10px">${g.itens.map((i) =>
-            html`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#3F4652"><span>${i.desc} <span class="muted">· ${i.origem}</span></span><span>${brl(i.valor)}</span></div>`)}</div>`}
-        </div>`)}</div>
+        <div class="linha-titulo"><h2>Custo de Vida nos próximos 12 meses</h2></div>
+        <span class="muted">Projeção com as contas que se repetem e o Cartão fixo; parcelados saem quando terminam. Toque numa barra.</span>
+        <span style="font-size:13px;color:#3F4652"><b>${nomeMes(projSel)}: ${brl(pk.total)}</b>${projSel > 0 ? (pk.total < proj[0].total ? ' · ' + brl(proj[0].total - pk.total) + ' a menos que hoje' : pk.total > proj[0].total ? ' · ' + brl(pk.total - proj[0].total) + ' a mais que hoje' : ' · igual a hoje') : ' · mês atual'}</span>
+        <div style="display:flex;align-items:flex-end;gap:4px;height:140px;border-bottom:1px solid #D9DDE3">
+          ${proj.map((m) => html`<button onClick=${() => setProjSel(m.k)} title=${nomeMes(m.k) + ': ' + brl(m.total)} aria-label=${nomeMes(m.k) + ': ' + brl(m.total)}
+            style="flex:1;height:100%;display:flex;align-items:flex-end;background:none;border:none;padding:0;cursor:pointer">
+            <span style=${{ display: 'block', width: '100%', height: Math.max(2, (m.total / pMax) * 100) + '%', background: m.k === projSel ? '#4F46E5' : '#C7D2FE', borderRadius: '4px 4px 0 0' }}></span></button>`)}
+        </div>
+        <div style="display:flex;gap:4px">${proj.map((m) => html`<span style="flex:1;text-align:center;font-size:10px;color:var(--suave)">${rot(m.k)}</span>`)}</div>
+        <b style="font-size:13px">Despesas em ${rot(projSel)} · ${pk.itens.length} lançamentos</b>
+        <div class="lista">${pk.itens.map((i) => { const ct = c.catPorId[i.categoria_id]; return html`<div class="item" style="padding:8px 0">
+          <div class="info" style="cursor:default"><span style="font-size:13px;font-weight:500">${i.desc}</span>
+            <span class="tags">${ct && html`<${Tag} t=${ct.nome} bg=${ct.cor_bg} fg=${ct.cor_fg} />`}<${Tag} t=${i.origem} /></span></div>
+          <span class="valor" style="font-size:13px">${brl(i.valor)}</span></div>`; })}</div>
       </section>
 
       <section class="card">
@@ -90,7 +92,8 @@ function Categorias({ d, ir }) {
         <h2>Nova categoria</h2>
         <label class="rotulo">Nome<input class="entrada" placeholder="Ex.: Pets, Saúde, Educação" value=${nome} onInput=${(e) => setNome(e.target.value)} /></label>
         <${SeletorCor} valor=${cor} onEscolher=${setCor} />
-        <${Escolha} rotulo="Tipo padrão" valor=${tipo} onEscolher=${setTipo} opcoes=${['Essencial', 'Não essencial']} />
+        <${Escolha} rotulo="Tipo sugerido" valor=${tipo} onEscolher=${setTipo} opcoes=${['Essencial', 'Não essencial']} />
+        <span class="muted">O tipo sugerido só vem marcado quando você cria um lançamento. Em cada conta ou fixo você escolhe o tipo livremente: uma compra pode ser essencial e outra não.</span>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
           <span class="muted">Prévia: <${Tag} t=${nome.trim() || 'Nova categoria'} bg=${CORES[cor][1]} fg=${CORES[cor][2]} /></span>
           <button class="btn" onClick=${adicionar}>Adicionar</button></div>
@@ -98,7 +101,7 @@ function Categorias({ d, ir }) {
       <section class="card">
         <div class="lista">${d.categorias.map((ct) => html`<div class="item">
           <div class="info" onClick=${() => setEditando(ct.id)} style="flex-direction:row;align-items:center;gap:10px">
-            <${Tag} t=${ct.nome} bg=${ct.cor_bg} fg=${ct.cor_fg} /><span class="muted">${uso(ct.id)} itens · ${ct.tipo_padrao}</span></div></div>`)}</div>
+            <${Tag} t=${ct.nome} bg=${ct.cor_bg} fg=${ct.cor_fg} /><span class="muted">${uso(ct.id)} itens · sugere ${ct.tipo_padrao}</span></div></div>`)}</div>
         <span class="muted">Toque numa categoria para mudar nome ou cor. Só dá para excluir categoria sem itens.</span>
       </section>
     </div>
@@ -116,7 +119,7 @@ function EditarCategoria({ ct, emUso, onFechar }) {
   return html`<${Folha} titulo="Editar categoria" onFechar=${onFechar}>
     <label class="rotulo">Nome<input class="entrada" value=${nome} onInput=${(e) => setNome(e.target.value)} /></label>
     <${SeletorCor} valor=${cor} onEscolher=${setCor} />
-    <${Escolha} rotulo="Tipo padrão" valor=${tipo} onEscolher=${setTipo} opcoes=${['Essencial', 'Não essencial', 'Investimento', 'Cartão']} />
+    <${Escolha} rotulo="Tipo sugerido" valor=${tipo} onEscolher=${setTipo} opcoes=${['Essencial', 'Não essencial', 'Investimento', 'Cartão']} />
     <button class="btn" onClick=${async () => { await atualizar('categorias', ct.id, { nome: nome.trim() || ct.nome, cor_bg: CORES[cor][1], cor_fg: CORES[cor][2], tipo_padrao: tipo }); onFechar(); }}>Salvar</button>
     ${emUso === 0 ? html`<${BotaoExcluir} confirmar=${`Excluir a categoria “${ct.nome}”?`} onExcluir=${async () => { await remover('categorias', ct.id); onFechar(); }} />`
       : html`<span class="muted">Esta categoria tem ${emUso} itens. Mude a categoria deles antes de excluir.</span>`}
