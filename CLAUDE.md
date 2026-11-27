@@ -8,6 +8,9 @@ Tudo em português do Brasil. Valores em R$ com vírgula decimal.
 - Banco e login: Supabase (`supabase/schema.sql`). Configuração pública em `config.js` (URL + chave publishable; nunca a service_role).
 - Responsivo: celular (abas embaixo), iPad/computador (menu lateral, quadros lado a lado). Instalável na tela inicial.
 
+## Publicar uma mudança
+Antes de cada commit, rode `python3 ferramentas/versao.py`: ele atualiza o mapa de versões no `index.html` para o navegador baixar os arquivos novos (sem isso, o cache do GitHub Pages segura a versão antiga).
+
 ## Abas (nesta ordem)
 Início · Orçamento · Cartão (sub-abas: Cartão fixo [padrão] e Fatura) · Receber · Análise.
 
