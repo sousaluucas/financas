@@ -1,5 +1,5 @@
 import { html, useState, brl, Tag, CORES, MES_CURTO, NOMES_MES } from '../lib.js';
-import { calcular, projetar } from '../calc.js';
+import { calcular, projetar, agrupar } from '../calc.js';
 import { CustoPorCategoria } from './custo.js';
 import { atualizar, inserir, remover } from '../dados.js';
 import { Escolha, Folha, BotaoExcluir } from '../componentes.js';
@@ -7,6 +7,7 @@ import { Escolha, Folha, BotaoExcluir } from '../componentes.js';
 export function Analise({ d, aba, ir }) {
   const [mesSel, setMesSel] = useState(0);
   const [projSel, setProjSel] = useState(0);
+  const [projCat, setProjCat] = useState(null);
   if (aba === 'analise/categorias') return html`<${Categorias} d=${d} ir=${ir} />`;
   const c = calcular(d);
 
@@ -25,6 +26,8 @@ export function Analise({ d, aba, ir }) {
   const proj = projetar(d, c, 12);
   const pMax = Math.max(1, ...proj.map((m) => m.total));
   const pk = proj[projSel];
+  const gruposProj = agrupar(pk.itens, c.catPorId, pk.total);
+  const maxProj = Math.max(1, ...gruposProj.map((x) => x.total));
   const nomeMes = (k) => NOMES_MES[(d.mes.mes - 1 + k) % 12] + ' de ' + (d.mes.ano + Math.floor((d.mes.mes - 1 + k) / 12));
 
   return html`
@@ -43,11 +46,18 @@ export function Analise({ d, aba, ir }) {
             <span style=${{ display: 'block', width: '100%', height: Math.max(2, (m.total / pMax) * 100) + '%', background: m.k === projSel ? '#4F46E5' : '#C7D2FE', borderRadius: '4px 4px 0 0' }}></span></button>`)}
         </div>
         <div style="display:flex;gap:4px">${proj.map((m) => html`<span style="flex:1;text-align:center;font-size:10px;color:var(--suave)">${rot(m.k)}</span>`)}</div>
-        <b style="font-size:13px">Despesas em ${rot(projSel)} · ${pk.itens.length} lançamentos</b>
-        <div class="lista">${pk.itens.map((i) => { const ct = c.catPorId[i.categoria_id]; return html`<div class="item" style="padding:8px 0">
-          <div class="info" style="cursor:default"><span style="font-size:13px;font-weight:500">${i.desc}</span>
-            <span class="tags">${ct && html`<${Tag} t=${ct.nome} bg=${ct.cor_bg} fg=${ct.cor_fg} />`}<${Tag} t=${i.origem} /></span></div>
-          <span class="valor" style="font-size:13px">${brl(i.valor)}</span></div>`; })}</div>
+        <b style="font-size:13px">Despesas em ${rot(projSel)} por categoria · ${pk.itens.length} lançamentos</b>
+        <div class="lista">${gruposProj.map((g) => html`<div style="border-bottom:1px solid var(--linha)">
+          <button onClick=${() => setProjCat(projCat === g.id ? null : g.id)} aria-expanded=${projCat === g.id} title=${g.nome + ': ' + brl(g.total)}
+            style="width:100%;display:flex;flex-direction:column;gap:6px;background:none;border:none;padding:10px 0;cursor:pointer;text-align:left">
+            <span style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <span style="display:flex;align-items:center;gap:6px"><${Tag} t=${g.nome} bg=${g.bg} fg=${g.fg} /><span class="muted">${g.pct}%</span></span>
+              <span class="valor">${brl(g.total)} <span class="muted">${projCat === g.id ? '▴' : '▾'}</span></span></span>
+            <span class="barra" style="height:10px"><div style=${{ width: (g.total / maxProj) * 100 + '%' }}></div></span>
+          </button>
+          ${projCat === g.id && html`<div style="display:flex;flex-direction:column;gap:6px;padding:0 0 12px 10px">${g.itens.map((i) =>
+            html`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#3F4652"><span>${i.desc} <span class="muted">· ${i.origem}</span></span><span>${brl(i.valor)}</span></div>`)}</div>`}
+        </div>`)}</div>
       </section>
 
       <section class="card">
