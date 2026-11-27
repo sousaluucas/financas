@@ -18,7 +18,7 @@ export function Inicio({ d, aba, ir }) {
   return html`
     <div class="topo">
       <div><h1>Olá!</h1></div>
-      <div style="display:flex;gap:8px"><button class="btn sec" onClick=${() => ir('inicio/atalho')} aria-label="Atalho do iPhone">Atalho</button>
+      <div style="display:flex;gap:8px"><button class="btn sec" onClick=${() => ir('inicio/atalho')}>Ajustes</button>
       <button class="btn sec" onClick=${() => ir('inicio/virar')}>Virar mês</button></div>
     </div>
     <div class="grade">
