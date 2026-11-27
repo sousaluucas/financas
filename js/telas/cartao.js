@@ -2,14 +2,14 @@ import { html, useState, brl, num, Tag, PAGTO_COR, NOMES_MES } from '../lib.js';
 import { calcular } from '../calc.js';
 import { atualizar, inserir, remover, aviso } from '../dados.js';
 import { processarCompra } from '../compras.js';
-import { Check, CampoValor, Folha, Escolha, Interruptor, TagCat, BotaoExcluir } from '../componentes.js';
+import { Check, CampoValor, Folha, Escolha, Interruptor, TagCat, TagTipo, BotaoExcluir } from '../componentes.js';
 
 const PAGTOS = ['Assinatura', 'Recorrente', 'Parcelado próprio', 'Parcelado terceiros', 'Doação'];
 
 export function Cartao({ d, aba, ir }) {
   const fatura = aba === 'cartao/fatura';
   return html`
-    <div class="topo"><div><span class="sub">${NOMES_MES[d.mes.mes - 1]} de ${d.mes.ano}</span><h1>Cartão</h1></div></div>
+    <div class="topo"><div><h1>Cartão</h1></div></div>
     <div class="segmento" role="tablist">
       <button role="tab" aria-selected=${!fatura} class=${!fatura ? 'on' : ''} onClick=${() => ir('cartao')}>Cartão fixo</button>
       <button role="tab" aria-selected=${fatura} class=${fatura ? 'on' : ''} onClick=${() => ir('cartao/fatura')}>Fatura</button>
@@ -56,6 +56,7 @@ function Fixos({ d }) {
                   ${cart && html`<${Tag} t=${cart.nome} bg=${cart.cor_bg} fg=${cart.cor_fg} />`}
                   <${Tag} t=${f.tipo_pagamento} bg=${pg[0]} fg=${pg[1]} />
                   <${TagCat} c=${c.catPorId[f.categoria_id]} />
+                  <${TagTipo} t=${f.essencial ? 'Essencial' : 'Não essencial'} />
                   ${f.parcelas_total && html`<${Tag} t=${(f.parcela_atual || 1) + '/' + f.parcelas_total} />`}
                   ${div && html`<${Tag} t="Dividida" bg="#E0E7FF" fg="#3730A3" />`}
                 </span>

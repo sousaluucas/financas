@@ -17,9 +17,7 @@ export function Inicio({ d, aba, ir }) {
 
   return html`
     <div class="topo">
-      <div><select class="sub" aria-label="Mês" value=${d.mes.id} onChange=${(e) => carregar(e.target.value)}
-          style="border:none;background:none;padding:0;font-size:13px;color:var(--suave);cursor:pointer">
-          ${d.meses.map((m) => html`<option value=${m.id}>${NOMES_MES[m.mes - 1]} de ${m.ano}</option>`)}</select><h1>Olá!</h1></div>
+      <div><h1>Olá!</h1></div>
       <div style="display:flex;gap:8px"><button class="btn sec" onClick=${() => ir('inicio/atalho')} aria-label="Atalho do iPhone">Atalho</button>
       <button class="btn sec" onClick=${() => ir('inicio/virar')}>Virar mês</button></div>
     </div>

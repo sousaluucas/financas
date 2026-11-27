@@ -1,5 +1,6 @@
 import { html, render, useState, useEffect, sb } from './lib.js';
 import { carregar, useDados, avisos } from './dados.js';
+import { NOMES_MES } from './lib.js';
 import { Icone } from './componentes.js';
 import { Inicio } from './telas/inicio.js';
 import { Orcamento } from './telas/orcamento.js';
@@ -66,6 +67,20 @@ function Aviso() {
   return t ? html`<div class="aviso" role="status">${t}</div>` : null;
 }
 
+// Mês que está aberto — sempre visível, e em amarelo quando não é o mês mais recente
+function FaixaMes({ d }) {
+  const atual = d.mes.id === d.meses[0].id;
+  const nome = (m) => NOMES_MES[m.mes - 1][0].toUpperCase() + NOMES_MES[m.mes - 1].slice(1) + ' de ' + m.ano;
+  return html`<div class=${'faixa-mes' + (atual ? '' : ' antigo')}>
+    <span class="rot">${atual ? 'Mês aberto' : 'Atenção: você está num mês anterior'}</span>
+    <label class="seletor"><span class="sr">Trocar mês</span>
+      <select value=${d.mes.id} onChange=${(e) => carregar(e.target.value)}>
+        ${d.meses.map((m) => html`<option value=${m.id}>${nome(m)}</option>`)}
+      </select></label>
+    ${!atual && html`<button class="btn" style="padding:8px 12px;font-size:13px" onClick=${() => carregar(d.meses[0].id)}>Voltar para ${NOMES_MES[d.meses[0].mes - 1]}</button>`}
+  </div>`;
+}
+
 function Principal() {
   const d = useDados();
   const [aba, setAba] = useState(() => (location.hash.replace('#', '') || 'inicio'));
@@ -90,7 +105,7 @@ function Principal() {
       <div class="rodape"><button class="btn sec" onClick=${() => ir('inicio/virar')}>Virar mês</button>
         <button class="btn sec" onClick=${() => sb.auth.signOut()}>Sair</button></div>
     </nav>
-    <main class="conteudo"><${Tela} d=${d} aba=${aba} ir=${ir} /></main>
+    <main class="conteudo"><${FaixaMes} d=${d} /><${Tela} d=${d} aba=${aba} ir=${ir} /></main>
     <${Aviso} />
   </div>`;
 }

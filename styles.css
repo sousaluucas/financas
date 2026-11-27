@@ -96,3 +96,13 @@ a{color:var(--acento);text-decoration:none}
 /* Login */
 .login{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px}
 .login .card{width:100%;max-width:380px;padding:24px;gap:14px}
+
+/* Faixa do mês aberto */
+.faixa-mes{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--acento-claro);border:1px solid #C7D2FE;border-radius:14px;padding:10px 14px}
+.faixa-mes .rot{font-size:12px;font-weight:600;color:var(--acento-escuro);text-transform:uppercase;letter-spacing:.3px}
+.faixa-mes .seletor{flex:1;min-width:150px}
+.faixa-mes select{width:100%;font-size:17px;font-weight:700;color:var(--acento-escuro);background:transparent;border:none;padding:2px 0;cursor:pointer;-webkit-appearance:menulist}
+.faixa-mes.antigo{background:#FEF3C7;border-color:#FCD34D}
+.faixa-mes.antigo .rot,.faixa-mes.antigo select{color:#92400E}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.faixa-mes.antigo .btn{flex:1 1 100%}

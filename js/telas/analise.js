@@ -31,7 +31,7 @@ export function Analise({ d, aba, ir }) {
   const nomeMes = (k) => NOMES_MES[(d.mes.mes - 1 + k) % 12] + ' de ' + (d.mes.ano + Math.floor((d.mes.mes - 1 + k) / 12));
 
   return html`
-    <div class="topo"><div><span class="sub">${NOMES_MES[d.mes.mes - 1]} de ${d.mes.ano}</span><h1>Análise</h1></div>
+    <div class="topo"><div><h1>Análise</h1></div>
       <button class="btn sec" onClick=${() => ir('analise/categorias')}>Categorias</button></div>
     <div class="grade">
       <${CustoPorCategoria} c=${c} titulo="Gasto por categoria" />
