@@ -54,6 +54,8 @@ export async function carregar(mesId) {
     estado = { casa, mes, meses, cartoes, categorias, pessoas, regras_categoria, abastecimentos, compras, pronto: true, erro: null };
     TABELAS_MES.forEach((t, i) => { estado[t] = porMes[i]; });
     avisar();
+    const { processarNovas } = await import('./compras.js');
+    await processarNovas();
   } catch (e) {
     console.error(e);
     estado = { ...vazio(), erro: e.message || String(e) };

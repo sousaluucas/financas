@@ -1,6 +1,7 @@
 import { html, useState, brl, num, Tag, PAGTO_COR, NOMES_MES } from '../lib.js';
 import { calcular } from '../calc.js';
 import { atualizar, inserir, remover, aviso } from '../dados.js';
+import { processarCompra } from '../compras.js';
 import { Check, CampoValor, Folha, Escolha, Interruptor, TagCat, BotaoExcluir } from '../componentes.js';
 
 const PAGTOS = ['Assinatura', 'Recorrente', 'Parcelado próprio', 'Parcelado terceiros', 'Doação'];
@@ -219,35 +220,14 @@ function EditarCompra({ d, compra, onFechar }) {
   const set = (p) => setF({ ...f, ...p });
   const verbas = d.fixos.filter((x) => x.verba);
   const salvar = async () => {
-    const patch = { categoria_id: f.categoria_id, modo: f.modo, parcelas: f.modo === 'parcelado' || f.modo === 'terceiro' ? Number(f.parcelas) || null : null,
-      pessoa_id: f.pessoa_id, estornada: f.estornada, cartao_id: f.cartao_id, mes_id: d.mes.id };
-    // parcelado próprio vira item do Cartão fixo (1/n)
-    if (f.modo === 'parcelado' && !compra.fixo_id && Number(f.parcelas) > 1) {
-      const n = Number(f.parcelas);
-      const fx = await inserir('fixos', { descricao: compra.estabelecimento, cartao_id: f.cartao_id, tipo_pagamento: 'Parcelado próprio', categoria_id: f.categoria_id,
-        essencial: true, valor: Math.round((compra.valor / n) * 100) / 100, parcela_atual: 1, parcelas_total: n, lancado: true });
-      if (fx) patch.fixo_id = fx.id;
-    }
-    // compra de outra pessoa vira devedor (e parcelado de terceiros, se for parcelada)
-    if (f.modo === 'terceiro' && f.pessoa_id && !compra.fixo_id) {
-      const n = Number(f.parcelas) || 1;
-      let fixoId = null;
-      if (n > 1) {
-        const fx = await inserir('fixos', { descricao: compra.estabelecimento, cartao_id: f.cartao_id, tipo_pagamento: 'Parcelado terceiros', categoria_id: f.categoria_id,
-          essencial: false, valor: Math.round((compra.valor / n) * 100) / 100, parcela_atual: 1, parcelas_total: n, lancado: true });
-        fixoId = fx && fx.id; patch.fixo_id = fixoId;
-      }
-      await inserir('devedores', { pessoa_id: f.pessoa_id, descricao: compra.estabelecimento, valor: Math.round((compra.valor / n) * 100) / 100,
-        recorrencia: n > 1 ? 'parcelado' : 'avulso', parcela_atual: n > 1 ? 1 : null, parcelas_total: n > 1 ? n : null, fixo_id: fixoId });
-    }
-    if (f.abaterVerba) await inserir('abastecimentos', { fixo_id: f.abaterVerba, valor: compra.valor, data: compra.quando.slice(0, 10), compra_id: compra.id });
     if (f.lembrar && f.categoria_id && f.categoria_id !== compra.categoria_id) {
       const padrao = compra.estabelecimento.split(/\s+/).slice(0, 2).join(' ').toUpperCase();
       const ja = d.regras_categoria.find((r) => r.padrao === padrao);
       if (ja) await atualizar('regras_categoria', ja.id, { categoria_id: f.categoria_id });
       else await inserir('regras_categoria', { padrao, categoria_id: f.categoria_id });
     }
-    await atualizar('compras', compra.id, patch);
+    await processarCompra(compra, { categoria_id: f.categoria_id, modo: f.modo, parcelas: f.parcelas, pessoa_id: f.pessoa_id,
+      estornada: f.estornada, cartao_id: f.cartao_id, abaterVerba: f.abaterVerba });
     if (f.modo === 'dividida') aviso('Agora abra o item no Cartão fixo (ou crie um) e adicione as pessoas em “Dividida com outras pessoas”.');
     onFechar();
   };

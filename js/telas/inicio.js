@@ -1,11 +1,13 @@
 import { html, useState, brl, NOMES_MES } from '../lib.js';
 import { calcular } from '../calc.js';
 import { Virada } from './virada.js';
+import { Atalho } from './atalho.js';
 import { carregar } from '../dados.js';
 
 export function Inicio({ d, aba, ir }) {
   const [aberta, setAberta] = useState(null);
   if (aba === 'inicio/virar') return html`<${Virada} d=${d} ir=${ir} />`;
+  if (aba === 'inicio/atalho') return html`<${Atalho} d=${d} />`;
   const c = calcular(d);
   const corDisp = c.disponivel < -0.004 ? '#FF8A80' : '#4ADE80';
   const corSem = c.porSemana < -0.004 ? '#FF8A80' : '#4ADE80';
@@ -19,7 +21,8 @@ export function Inicio({ d, aba, ir }) {
       <div><select class="sub" aria-label="Mês" value=${d.mes.id} onChange=${(e) => carregar(e.target.value)}
           style="border:none;background:none;padding:0;font-size:13px;color:var(--suave);cursor:pointer">
           ${d.meses.map((m) => html`<option value=${m.id}>${NOMES_MES[m.mes - 1]} de ${m.ano}</option>`)}</select><h1>Olá!</h1></div>
-      <button class="btn sec" onClick=${() => ir('inicio/virar')}>Virar mês</button>
+      <div style="display:flex;gap:8px"><button class="btn sec" onClick=${() => ir('inicio/atalho')} aria-label="Atalho do iPhone">Atalho</button>
+      <button class="btn sec" onClick=${() => ir('inicio/virar')}>Virar mês</button></div>
     </div>
     <div class="grade">
       <section class="hero" aria-label="Disponível para gastar no mês">
