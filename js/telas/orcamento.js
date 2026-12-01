@@ -15,9 +15,10 @@ export function Orcamento({ d }) {
   d.orcamento.forEach((o) => { const k = o.categoria_id || 'sem'; (grupos[k] = grupos[k] || []).push(o); });
   const listaGrupos = Object.entries(grupos).map(([k, itens]) => {
     const cat = c.catPorId[k];
-    return { k, cat, itens: itens.sort((a, b) => c.aPagarOrc(b) - c.aPagarOrc(a) || a.descricao.localeCompare(b.descricao)),
-      total: itens.reduce((s, o) => s + c.aPagarOrc(o), 0), cartao: cat ? cat.nome === 'Cartão' : false };
-  }).sort((a, b) => (b.cartao - a.cartao) || b.total - a.total);
+    // ordem fixa: pelo valor da conta (não pelo que falta pagar), para nada mudar de lugar quando você marca como paga
+    return { k, cat, itens: itens.sort((a, b) => Number(b.valor) - Number(a.valor) || a.descricao.localeCompare(b.descricao)),
+      total: itens.reduce((s, o) => s + c.aPagarOrc(o), 0), peso: itens.reduce((s, o) => s + Number(o.valor), 0), cartao: cat ? cat.nome === 'Cartão' : false };
+  }).sort((a, b) => (b.cartao - a.cartao) || b.peso - a.peso || ((a.cat || {}).nome || '').localeCompare((b.cat || {}).nome || ''));
 
   const saldo = c.disponivel;
   const inv = d.orcamento.find((o) => o.tipo === 'Investimento' && !o.pago && Number(o.valor) > 0);
@@ -30,8 +31,8 @@ export function Orcamento({ d }) {
       <div style="display:flex;gap:8px"><a class="btn sec" href="#analise/categorias">Categorias</a>
       <button class="btn" onClick=${() => setEditando('nova')}>+ Nova</button></div>
     </div>
-    <div class="grade">
-      <section class="card">
+    <div class="grade alinhada">
+      <section class="card" style="grid-column:1/-1">
         <div class="mini">
           <div><span>Falta pagar · ${pagas}/${d.orcamento.length} pagas</span><b>${brl(c.contasAPagar)}</b></div>
           <div><span>Saldo do mês</span><b style=${{ color: saldo < -0.004 ? 'var(--vermelho)' : 'var(--verde)' }}>${brl(saldo)}</b></div>
