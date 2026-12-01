@@ -21,7 +21,7 @@ export function Inicio({ d, aba, ir }) {
       <div style="display:flex;gap:8px"><button class="btn sec" onClick=${() => ir('inicio/atalho')}>Ajustes</button>
       <button class="btn sec" onClick=${() => ir('inicio/virar')}>Virar mês</button></div>
     </div>
-    <div class="grade">
+    <div class="grade duas">
       <section class="hero" aria-label="Disponível para gastar no mês">
         <span class="rot">Disponível para gastar no mês</span>
         <span class="grande" style=${{ color: corDisp }}>${brl(c.disponivel)}</span>
