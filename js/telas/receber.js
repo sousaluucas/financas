@@ -1,14 +1,22 @@
 import { html, useState, brl, num, Tag, CORES, NOMES_MES } from '../lib.js';
 import { calcular } from '../calc.js';
 import { atualizar, inserir, remover } from '../dados.js';
-import { Check, CampoValor, Folha, Escolha, Interruptor, BotaoExcluir } from '../componentes.js';
+import { Check, CampoValor, Folha, Escolha, Interruptor, BotaoExcluir, SeletorCor, indiceCor } from '../componentes.js';
 
 export function Receber({ d }) {
   const c = calcular(d);
   const [editando, setEditando] = useState(null);
   const [ganho, setGanho] = useState(null);
+  const [pessoa, setPessoa] = useState(null);
+  const [cobrar, setCobrar] = useState(null);
   const pes = Object.fromEntries(d.pessoas.map((p) => [p.id, p]));
   const devs = [...d.devedores].sort((a, b) => (a.pago - b.pago) || ((pes[a.pessoa_id] || {}).nome || '').localeCompare((pes[b.pessoa_id] || {}).nome || ''));
+  // agrupa por pessoa: quem deve mais aparece primeiro
+  const porPessoa = {};
+  d.devedores.forEach((x) => { const k = x.pessoa_id || 'sem'; (porPessoa[k] = porPessoa[k] || []).push(x); });
+  const grupos = Object.entries(porPessoa).map(([id, itens]) => ({ id, p: pes[id], itens: itens.sort((a, b) => (a.pago - b.pago) || b.valor - a.valor),
+    aberto: itens.filter((x) => !x.pago).reduce((s, x) => s + Number(x.valor), 0) }))
+    .sort((a, b) => b.aberto - a.aberto || ((a.p || {}).nome || '').localeCompare((b.p || {}).nome || ''));
   const rec = (x) => x.recorrencia === 'mensal' ? 'mensal' : x.recorrencia === 'parcelado' ? `${x.parcela_atual || 1}/${x.parcelas_total || '?'}` + (x.fixo_id ? ' · dividida' : '') : 'avulso';
 
   return html`
@@ -39,18 +47,24 @@ export function Receber({ d }) {
       <section class="card" style="grid-column:1/-1">
         <div class="linha-titulo"><h2>Devedores <span class="muted">· falta ${brl(c.devedoresAReceber)}</span></h2>
           <button class="btn claro" style="padding:8px 12px" onClick=${() => setEditando('novo')}>+ Novo</button></div>
-        <div class="lista">
-          ${devs.map((x) => { const p = pes[x.pessoa_id]; return html`<div class="item" key=${x.id}>
-            <div class="info" onClick=${() => setEditando(x.id)} style="flex-direction:row;align-items:center;gap:10px">
-              ${p ? html`<${Tag} t=${p.nome} bg=${p.cor_bg} fg=${p.cor_fg} />` : html`<${Tag} t="Sem pessoa" />`}
-              <span class="muted" style="flex:1">${x.descricao} · ${rec(x)}</span>
-            </div>
+        <span class="muted">Toque no nome da pessoa para mudar a cor da etiqueta. “Cobrar” monta a mensagem para o WhatsApp.</span>
+        ${grupos.map((g) => html`<div style="border-top:1px solid var(--linha);padding-top:10px;display:flex;flex-direction:column;gap:2px" key=${g.id}>
+          <div style="display:flex;align-items:center;gap:8px">
+            <button onClick=${() => g.p && setPessoa(g.p.id)} style="background:none;border:none;padding:0;cursor:pointer" aria-label=${'Editar ' + (g.p ? g.p.nome : '')}>
+              ${g.p ? html`<${Tag} t=${g.p.nome} bg=${g.p.cor_bg} fg=${g.p.cor_fg} />` : html`<${Tag} t="Sem pessoa" />`}</button>
+            <span class="muted" style="flex:1">${g.aberto > 0 ? 'deve ' + brl(g.aberto) : 'tudo pago'}</span>
+            ${g.aberto > 0 && html`<button class="btn claro" style="padding:6px 12px;font-size:13px" onClick=${() => setCobrar(g)}>Cobrar</button>`}
+          </div>
+          <div class="lista">${g.itens.map((x) => html`<div class="item" key=${x.id} style="padding:8px 0">
+            <div class="info" onClick=${() => setEditando(x.id)}><span style="font-size:14px">${x.descricao} <span class="muted">· ${rec(x)}</span></span></div>
             <span class="valor" style=${{ color: x.pago ? 'var(--apagado)' : undefined }}>${brl(x.pago ? 0 : x.valor)}</span>
             <${Check} on=${x.pago} rotulo="Marcar como pago" onClick=${() => atualizar('devedores', x.id, { pago: !x.pago })} />
-          </div>`; })}
-        </div>
+          </div>`)}</div>
+        </div>`)}
       </section>
     </div>
+    ${pessoa && html`<${EditarPessoa} p=${pes[pessoa]} onFechar=${() => setPessoa(null)} />`}
+    ${cobrar && html`<${Cobranca} d=${d} g=${cobrar} onFechar=${() => setCobrar(null)} />`}
     ${ganho && html`<${EditarGanho} d=${d} g=${ganho === 'novo' ? null : d.ganhos.find((x) => x.id === ganho)} onFechar=${() => setGanho(null)} />`}
     ${editando && html`<${EditarDevedor} d=${d} dev=${editando === 'novo' ? null : d.devedores.find((x) => x.id === editando)} onFechar=${() => setEditando(null)} />`}`;
 }
@@ -114,5 +128,34 @@ function EditarGanho({ d, g, onFechar }) {
     <button class="btn" onClick=${salvar}>${novo ? 'Adicionar' : 'Salvar'}</button>
     ${!novo && html`<${BotaoExcluir} confirmar=${`Excluir o ganho “${g.descricao}”? Ele sai deste mês e dos próximos.`}
       onExcluir=${async () => { await remover('ganhos', g.id); onFechar(); }} />`}
+  <//>`;
+}
+
+function EditarPessoa({ p, onFechar }) {
+  const [nome, setNome] = useState(p.nome);
+  const [cor, setCor] = useState(indiceCor(p.cor_bg));
+  return html`<${Folha} titulo="Editar pessoa" onFechar=${onFechar}>
+    <label class="rotulo">Nome<input class="entrada" value=${nome} onInput=${(e) => setNome(e.target.value)} /></label>
+    <${SeletorCor} valor=${cor} onEscolher=${setCor} />
+    <span class="muted">Prévia: <${Tag} t=${nome.trim() || p.nome} bg=${CORES[cor][1]} fg=${CORES[cor][2]} /></span>
+    <button class="btn" onClick=${async () => { await atualizar('pessoas', p.id, { nome: nome.trim() || p.nome, cor_bg: CORES[cor][1], cor_fg: CORES[cor][2] }); onFechar(); }}>Salvar</button>
+  <//>`;
+}
+
+// Mensagem de cobrança para o WhatsApp
+function Cobranca({ d, g, onFechar }) {
+  const abertos = g.itens.filter((x) => !x.pago);
+  const total = abertos.reduce((s, x) => s + Number(x.valor), 0);
+  const linhas = abertos.map((x) => `${x.descricao}${x.recorrencia === 'parcelado' && x.parcelas_total ? ` (${x.parcela_atual || 1}/${x.parcelas_total})` : ''}: ${brl(x.valor)}`);
+  const textoInicial = ['Oi bom dia tudo bem? Segue as contas do mês:', '', ...linhas, '_____________________', `Total: ${brl(total)}`]
+    .concat(d.casa.pix ? ['', `Pix: ${d.casa.pix}`] : []).join('\n');
+  const [texto, setTexto] = useState(textoInicial);
+  const [ok, setOk] = useState(false);
+  return html`<${Folha} titulo=${'Cobrar ' + (g.p ? g.p.nome : '')} onFechar=${onFechar}>
+    ${!d.casa.pix && html`<span class="alerta ruim">Cadastre sua chave Pix em Início › Ajustes para ela aparecer no fim da mensagem.</span>`}
+    <label class="rotulo">Mensagem (dá para editar antes de enviar)
+      <textarea class="entrada" rows="10" style="font-size:15px;line-height:1.45;resize:vertical" value=${texto} onInput=${(e) => setTexto(e.target.value)}></textarea></label>
+    <a class="btn" style="text-align:center;background:#16A34A" href=${'https://wa.me/?text=' + encodeURIComponent(texto)} target="_blank" rel="noopener">Abrir no WhatsApp</a>
+    <button class="btn sec" onClick=${async () => { try { await navigator.clipboard.writeText(texto); setOk(true); setTimeout(() => setOk(false), 1500); } catch (e) {} }}>${ok ? 'Copiado!' : 'Copiar mensagem'}</button>
   <//>`;
 }

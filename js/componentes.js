@@ -1,4 +1,4 @@
-import { html, useState, useEffect, brl, num, Tag, TIPO_COR } from './lib.js';
+import { html, useState, useEffect, brl, num, Tag, TIPO_COR, CORES } from './lib.js';
 
 export const Check = ({ on, onClick, rotulo }) =>
   html`<button class=${'check' + (on ? ' on' : '')} aria-label=${rotulo} aria-pressed=${on} onClick=${onClick}>${on ? '✓' : ''}</button>`;
@@ -62,3 +62,9 @@ export const Icone = {
   receber: html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`,
   analise: html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>`
 };
+
+// Escolha de cor da etiqueta (valor = índice em CORES)
+export const SeletorCor = ({ valor, onEscolher, rotulo = 'Cor da etiqueta' }) => html`<div class="rotulo">${rotulo}<div class="chips">${CORES.map(([n, bg, fg], i) =>
+  html`<button type="button" aria-label=${n} title=${n} onClick=${() => onEscolher(i)} style=${{ width: '36px', height: '36px', borderRadius: '18px', background: bg, color: fg,
+    border: '2px solid ' + (i === valor ? fg : 'transparent'), cursor: 'pointer', fontWeight: 700 }}>${i === valor ? '✓' : ''}</button>`)}</div></div>`;
+export const indiceCor = (bg) => Math.max(0, CORES.findIndex((x) => x[1] === bg));

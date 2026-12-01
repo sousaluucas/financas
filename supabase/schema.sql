@@ -288,3 +288,6 @@ grant execute on function registrar_compra(text, text, text, int, text) to anon,
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+
+-- ---------- 005: chave Pix para mensagens de cobrança ----------
+alter table casas add column if not exists pix text;
