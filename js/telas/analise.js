@@ -2,6 +2,7 @@ import { html, useState, brl, Tag, CORES, MES_CURTO, NOMES_MES } from '../lib.js
 import { calcular, projetar, agrupar } from '../calc.js';
 import { CustoPorCategoria } from './custo.js';
 import { Historico } from './historico.js';
+import { Simulador } from './simulador.js';
 import { atualizar, inserir, remover } from '../dados.js';
 import { Escolha, Folha, BotaoExcluir } from '../componentes.js';
 
@@ -10,6 +11,7 @@ export function Analise({ d, aba, ir }) {
   const [projSel, setProjSel] = useState(0);
   const [projCat, setProjCat] = useState(null);
   if (aba === 'analise/categorias') return html`<${Categorias} d=${d} ir=${ir} />`;
+  if (aba === 'analise/simular') return html`<${Simulador} d=${d} />`;
   const c = calcular(d);
 
 
@@ -33,7 +35,8 @@ export function Analise({ d, aba, ir }) {
 
   return html`
     <div class="topo"><div><h1>Análise</h1></div>
-      <button class="btn sec" onClick=${() => ir('analise/categorias')}>Categorias</button></div>
+      <div style="display:flex;gap:8px"><button class="btn" onClick=${() => ir('analise/simular')}>Simular compra</button>
+      <button class="btn sec" onClick=${() => ir('analise/categorias')}>Categorias</button></div></div>
     <div class="grade">
       <${CustoPorCategoria} c=${c} titulo="Gasto por categoria" />
 
