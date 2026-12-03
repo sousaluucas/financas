@@ -64,8 +64,6 @@ export function Analise({ d, aba, ir }) {
         </div>`)}</div>
       </section>
 
-      <${Historico} d=${d} />
-
       <section class="card">
         <h2>Meus parcelados</h2>
         <div class="mini" style="grid-template-columns:1fr 1fr">
@@ -90,6 +88,7 @@ export function Analise({ d, aba, ir }) {
             <span class="muted">${falta === 0 ? 'Última parcela — sai no mês seguinte' : falta === 1 ? 'Penúltima parcela · termina em ' + rot(k + 1) : 'Termina em ' + rot(k + falta) + ' · faltam ' + brl(p.valor * (falta + 1))}</span>
           </div>`; })}
       </section>
+      <${Historico} d=${d} />
     </div>`;
 }
 
