@@ -1,11 +1,13 @@
-import { html, brl, NOMES_MES } from '../lib.js';
+import { html, useState, brl, NOMES_MES } from '../lib.js';
 import { calcular } from '../calc.js';
 import { Virada } from './virada.js';
 import { Atalho } from './atalho.js';
 import { CustoPorCategoria } from './custo.js';
-import { carregar } from '../dados.js';
+import { carregar, definirFechado } from '../dados.js';
+import { Folha } from '../componentes.js';
 
 export function Inicio({ d, aba, ir }) {
+  const [confirmar, setConfirmar] = useState(false);
   if (aba === 'inicio/virar') return html`<${Virada} d=${d} ir=${ir} />`;
   if (aba === 'inicio/atalho') return html`<${Atalho} d=${d} />`;
   const c = calcular(d);
@@ -19,6 +21,7 @@ export function Inicio({ d, aba, ir }) {
     <div class="topo">
       <div><h1>Olá!</h1></div>
       <div style="display:flex;gap:8px"><button class="btn sec" onClick=${() => ir('inicio/atalho')}>Ajustes</button>
+      <button class="btn sec" onClick=${() => setConfirmar(true)}>${d.mes.fechado ? 'Reabrir mês' : 'Fechar mês'}</button>
       <button class="btn sec" onClick=${() => ir('inicio/virar')}>Virar mês</button></div>
     </div>
     <div class="grade duas">
@@ -49,5 +52,12 @@ export function Inicio({ d, aba, ir }) {
       </section>
 
       <${CustoPorCategoria} c=${c} estilo="grid-column:1/-1" />
-    </div>`;
+    </div>
+    ${confirmar && html`<${Folha} titulo=${(d.mes.fechado ? 'Reabrir ' : 'Fechar ') + NOMES_MES[d.mes.mes - 1]} onFechar=${() => setConfirmar(false)}>
+      ${d.mes.fechado
+        ? html`<span style="font-size:14px;line-height:1.45">Ao reabrir, ${NOMES_MES[d.mes.mes - 1]} volta a aceitar mudanças: marcar contas, editar valores, devedores e saldos.</span>`
+        : html`<span style="font-size:14px;line-height:1.45">Depois de fechado, ninguém consegue mudar nada de ${NOMES_MES[d.mes.mes - 1]} (contas, cartão fixo, ganhos, devedores e saldos) até ele ser reaberto. Isso vale para você e para a Patrícia.</span>`}
+      <button class="btn" onClick=${async () => { await definirFechado(!d.mes.fechado); setConfirmar(false); }}>${d.mes.fechado ? 'Reabrir mês' : 'Fechar mês'}</button>
+      <button class="btn claro" onClick=${() => setConfirmar(false)}>Cancelar</button>
+    <//>`}`;
 }

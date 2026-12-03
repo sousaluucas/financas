@@ -112,3 +112,6 @@ a{color:var(--acento);text-decoration:none}
 .hero .mini{margin-top:auto}
 @media (min-width:900px){.grade.duas{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .mini b{white-space:nowrap}
+.faixa-mes.fechado{background:#F1F5F9;border-color:#CBD5E1}
+.faixa-mes.fechado .rot,.faixa-mes.fechado select{color:#334155}
+.faixa-mes.fechado.antigo{background:#F1F5F9}

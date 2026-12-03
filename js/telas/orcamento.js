@@ -74,7 +74,7 @@ export function Orcamento({ d }) {
         </div>
       </section>`)}
     </div>
-    ${pergunta && html`<${PerguntaSaldo} d=${d} pergunta=${pergunta} onFechar=${() => setPergunta(null)} />`}
+    ${pergunta && !d.mes.fechado && html`<${PerguntaSaldo} d=${d} pergunta=${pergunta} onFechar=${() => setPergunta(null)} />`}
     ${editando && html`<${EditarConta} d=${d} c=${c} conta=${editando === 'nova' ? null : d.orcamento.find((o) => o.id === editando)} onFechar=${() => { setEditando(null); setOrdem(null); }} />`}`;
 }
 

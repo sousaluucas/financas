@@ -71,8 +71,8 @@ function Aviso() {
 function FaixaMes({ d }) {
   const atual = d.mes.id === d.meses[0].id;
   const nome = (m) => NOMES_MES[m.mes - 1][0].toUpperCase() + NOMES_MES[m.mes - 1].slice(1) + ' de ' + m.ano;
-  return html`<div class=${'faixa-mes' + (atual ? '' : ' antigo')}>
-    <span class="rot">${atual ? 'Mês aberto' : 'Atenção: você está num mês anterior'}</span>
+  return html`<div class=${'faixa-mes' + (d.mes.fechado ? ' fechado' : atual ? '' : ' antigo')}>
+    <span class="rot">${d.mes.fechado ? 'Mês fechado · só leitura' : atual ? 'Mês aberto' : 'Atenção: você está num mês anterior'}</span>
     <label class="seletor"><span class="sr">Trocar mês</span>
       <select value=${d.mes.id} onChange=${(e) => carregar(e.target.value)}>
         ${d.meses.map((m) => html`<option value=${m.id}>${nome(m)}</option>`)}

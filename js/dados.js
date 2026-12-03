@@ -64,7 +64,27 @@ export async function carregar(mesId) {
 }
 
 // ---------- Gravação (atualiza a tela na hora e salva em seguida) ----------
+// Mês fechado: nada do mês pode ser alterado até reabrir
+const DO_MES = [...TABELAS_MES, 'abastecimentos', 'compras'];
+function travado(tabela) {
+  if (estado.mes && estado.mes.fechado && DO_MES.includes(tabela)) {
+    aviso('Este mês está fechado. Para editar, toque em Reabrir no Início.');
+    return true;
+  }
+  return false;
+}
+
+export async function definirFechado(fechado) {
+  const { error } = await sb.from('meses').update({ fechado }).eq('id', estado.mes.id);
+  if (error) { falhou(error); return; }
+  estado.mes = { ...estado.mes, fechado };
+  estado.meses = estado.meses.map((m) => (m.id === estado.mes.id ? estado.mes : m));
+  avisar();
+  aviso(fechado ? 'Mês fechado.' : 'Mês reaberto.');
+}
+
 export async function atualizar(tabela, id, patch) {
+  if (travado(tabela)) { avisar(); return; }
   estado[tabela] = estado[tabela].map((r) => (r.id === id ? { ...r, ...patch } : r));
   avisar();
   const { error } = await sb.from(tabela).update(patch).eq('id', id);
@@ -72,6 +92,7 @@ export async function atualizar(tabela, id, patch) {
 }
 
 export async function inserir(tabela, linha) {
+  if (travado(tabela)) return null;
   const base = { casa_id: estado.casa.id };
   if (TABELAS_MES.includes(tabela)) base.mes_id = estado.mes.id;
   const { data, error } = await sb.from(tabela).insert({ ...base, ...linha }).select().single();
@@ -82,6 +103,7 @@ export async function inserir(tabela, linha) {
 }
 
 export async function remover(tabela, id) {
+  if (travado(tabela)) return;
   estado[tabela] = estado[tabela].filter((r) => r.id !== id);
   avisar();
   const { error } = await sb.from(tabela).delete().eq('id', id);

@@ -291,3 +291,6 @@ alter default privileges in schema public grant select, insert, update, delete o
 
 -- ---------- 005: chave Pix para mensagens de cobrança ----------
 alter table casas add column if not exists pix text;
+
+-- ---------- 006: mês fechado ----------
+alter table meses add column if not exists fechado boolean not null default false;

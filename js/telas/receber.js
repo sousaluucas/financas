@@ -76,7 +76,7 @@ export function Receber({ d }) {
         </div>`)}
       </section>
     </div>
-    ${pergunta && html`<${PerguntaSaldo} d=${d} pergunta=${pergunta} onFechar=${() => setPergunta(null)} />`}
+    ${pergunta && !d.mes.fechado && html`<${PerguntaSaldo} d=${d} pergunta=${pergunta} onFechar=${() => setPergunta(null)} />`}
     ${pessoa && html`<${EditarPessoa} p=${pes[pessoa]} onFechar=${() => setPessoa(null)} />`}
     ${cobrar && html`<${Cobranca} d=${d} g=${cobrar} onFechar=${() => setCobrar(null)} />`}
     ${ganho && html`<${EditarGanho} d=${d} g=${ganho === 'novo' ? null : d.ganhos.find((x) => x.id === ganho)} onFechar=${() => setGanho(null)} />`}
