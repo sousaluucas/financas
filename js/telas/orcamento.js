@@ -1,5 +1,6 @@
 import { html, useState, brl, num, Tag, NOMES_MES } from '../lib.js';
 import { calcular } from '../calc.js';
+import { PerguntaSaldo } from './saldo.js';
 import { atualizar, inserir, remover } from '../dados.js';
 import { Check, CampoValor, Folha, Escolha, Interruptor, TagTipo, TagCat, BotaoExcluir } from '../componentes.js';
 
@@ -8,6 +9,7 @@ const TIPOS = ['Essencial', 'Não essencial', 'Investimento', 'Cartão'];
 export function Orcamento({ d }) {
   const c = calcular(d);
   const [editando, setEditando] = useState(null); // id | 'nova' | null
+  const [pergunta, setPergunta] = useState(null);
   const setOrdem = () => {};
 
   // agrupa por categoria: Cartão primeiro, depois as de maior total a pagar; dentro do grupo, maior valor a pagar primeiro
@@ -61,12 +63,18 @@ export function Orcamento({ d }) {
               </div>
               <${CampoValor} valor=${o.pago ? 0 : v} desabilitado=${o.pago || o.auto === 'fixo'} cor=${o.pago ? 'var(--apagado)' : undefined}
                 onSalvar=${(n) => atualizar('orcamento', o.id, o.auto === 'fatura' ? { valor: n, valor_manual: true } : { valor: n })} />
-              <${Check} on=${o.pago} rotulo="Marcar como paga" onClick=${() => atualizar('orcamento', o.id, { pago: !o.pago })} />
+              <${Check} on=${o.pago} rotulo="Marcar como paga" onClick=${() => {
+                atualizar('orcamento', o.id, { pago: !o.pago });
+                if (v > 0) setPergunta(o.pago
+                  ? { titulo: 'Conta desmarcada', descricao: `Você desmarcou “${o.descricao}”. Quer devolver o valor ao saldo de alguma conta?`, valor: v, sinal: 1 }
+                  : { titulo: 'Conta paga', descricao: `Você marcou “${o.descricao}” como paga. Quer descontar do saldo?`, valor: v, sinal: -1 });
+              }} />
             </div>`;
           })}
         </div>
       </section>`)}
     </div>
+    ${pergunta && html`<${PerguntaSaldo} d=${d} pergunta=${pergunta} onFechar=${() => setPergunta(null)} />`}
     ${editando && html`<${EditarConta} d=${d} c=${c} conta=${editando === 'nova' ? null : d.orcamento.find((o) => o.id === editando)} onFechar=${() => { setEditando(null); setOrdem(null); }} />`}`;
 }
 

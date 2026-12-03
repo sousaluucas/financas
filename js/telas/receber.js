@@ -1,5 +1,6 @@
 import { html, useState, brl, num, Tag, CORES, NOMES_MES } from '../lib.js';
 import { calcular } from '../calc.js';
+import { PerguntaSaldo } from './saldo.js';
 import { atualizar, inserir, remover } from '../dados.js';
 import { Check, CampoValor, Folha, Escolha, Interruptor, BotaoExcluir, SeletorCor, indiceCor } from '../componentes.js';
 
@@ -9,6 +10,7 @@ export function Receber({ d }) {
   const [ganho, setGanho] = useState(null);
   const [pessoa, setPessoa] = useState(null);
   const [cobrar, setCobrar] = useState(null);
+  const [pergunta, setPergunta] = useState(null);
   const pes = Object.fromEntries(d.pessoas.map((p) => [p.id, p]));
   const devs = [...d.devedores].sort((a, b) => (a.pago - b.pago) || ((pes[a.pessoa_id] || {}).nome || '').localeCompare((pes[b.pessoa_id] || {}).nome || ''));
   // agrupa por pessoa: quem deve mais aparece primeiro
@@ -28,7 +30,12 @@ export function Receber({ d }) {
           ${[...d.ganhos].sort((a, b) => a.ordem - b.ordem).map((g) => html`<div class="item" key=${g.id}>
             <div class="info" onClick=${() => setGanho(g.id)}><span class="desc">${g.descricao}</span></div>
             <${CampoValor} valor=${g.valor} cor=${g.recebido ? 'var(--apagado)' : undefined} onSalvar=${(v) => atualizar('ganhos', g.id, { valor: v })} />
-            <${Check} on=${g.recebido} rotulo="Marcar como recebido" onClick=${() => atualizar('ganhos', g.id, { recebido: !g.recebido })} />
+            <${Check} on=${g.recebido} rotulo="Marcar como recebido" onClick=${() => {
+              atualizar('ganhos', g.id, { recebido: !g.recebido });
+              if (Number(g.valor) > 0) setPergunta(g.recebido
+                ? { titulo: 'Recebimento desmarcado', descricao: `Você desmarcou “${g.descricao}”. Quer tirar o valor do saldo?`, valor: g.valor, sinal: -1 }
+                : { titulo: 'Recebido', descricao: `Você marcou “${g.descricao}” como recebido. Quer somar ao saldo?`, valor: g.valor, sinal: 1 });
+            }} />
           </div>`)}
           <div class="item"><div class="info"><span class="desc">Devedores</span><span class="muted" style="color:var(--acento)">soma automática da lista abaixo</span></div>
             <span class="valor">${brl(c.devedoresAReceber)}</span><span style="width:26px"></span></div>
@@ -58,11 +65,18 @@ export function Receber({ d }) {
           <div class="lista">${g.itens.map((x) => html`<div class="item" key=${x.id} style="padding:8px 0">
             <div class="info" onClick=${() => setEditando(x.id)}><span style="font-size:14px">${x.descricao} <span class="muted">· ${rec(x)}</span></span></div>
             <span class="valor" style=${{ color: x.pago ? 'var(--apagado)' : undefined }}>${brl(x.pago ? 0 : x.valor)}</span>
-            <${Check} on=${x.pago} rotulo="Marcar como pago" onClick=${() => atualizar('devedores', x.id, { pago: !x.pago })} />
+            <${Check} on=${x.pago} rotulo="Marcar como pago" onClick=${() => {
+              atualizar('devedores', x.id, { pago: !x.pago });
+              const quem = g.p ? g.p.nome : 'A pessoa';
+              if (Number(x.valor) > 0) setPergunta(x.pago
+                ? { titulo: 'Pagamento desmarcado', descricao: `Você desmarcou o pagamento de ${quem} (${x.descricao}). Quer tirar o valor do saldo?`, valor: x.valor, sinal: -1 }
+                : { titulo: quem + ' pagou', descricao: `${quem} pagou “${x.descricao}”. Quer somar ao saldo?`, valor: x.valor, sinal: 1 });
+            }} />
           </div>`)}</div>
         </div>`)}
       </section>
     </div>
+    ${pergunta && html`<${PerguntaSaldo} d=${d} pergunta=${pergunta} onFechar=${() => setPergunta(null)} />`}
     ${pessoa && html`<${EditarPessoa} p=${pes[pessoa]} onFechar=${() => setPessoa(null)} />`}
     ${cobrar && html`<${Cobranca} d=${d} g=${cobrar} onFechar=${() => setCobrar(null)} />`}
     ${ganho && html`<${EditarGanho} d=${d} g=${ganho === 'novo' ? null : d.ganhos.find((x) => x.id === ganho)} onFechar=${() => setGanho(null)} />`}

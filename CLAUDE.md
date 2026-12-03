@@ -17,7 +17,7 @@ Início · Orçamento · Cartão (sub-abas: Cartão fixo [padrão] e Fatura) · 
 ## Regras de negócio
 - **Disponível no mês** = saldos das contas + salários ainda não recebidos + devedores ainda não pagos − contas do Orçamento ainda não pagas.
 - **Por semana** = disponível ÷ semanas restantes do mês (arredondar para cima, mínimo 1).
-- **Saldos** são sempre editados à mão (Pix etc. mudam o saldo). Marcar conta paga ou salário recebido NÃO mexe no saldo.
+- **Saldos** são editados à mão (Pix etc. mudam o saldo). Ao marcar/desmarcar conta paga, ganho recebido ou devedor pago, o app PERGUNTA se quer atualizar o saldo (Conta Lucas ou Conta Patrícia, mostrando o saldo novo, valor editável) — nunca muda sozinho.
 - **Orçamento**: ordenado pelo valor a pagar, do maior para o menor (pagas valem 0 e vão para o fim). Linha "Cartão Fixo" = soma do que falta lançar no Cartão fixo. Linhas de cartão = fatura do cartão.
 - Quando o saldo do mês fica negativo e há investimento, sugerir reduzir o investimento até zerar. Saldo positivo em verde, negativo em vermelho.
 - **Cartão fixo**: itens editáveis; "lançado" = já caiu na fatura. **Verba** (ex.: Gasolina R$ 1.000): falta = verba − abastecimentos; compras em posto são abatidas sozinhas.
