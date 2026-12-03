@@ -20,17 +20,28 @@ export function Cartao({ d, aba, ir }) {
 // ======================= Cartão fixo =======================
 function Fixos({ d }) {
   const c = calcular(d);
-  const [filtro, setFiltro] = useState('pend');
+  const [filtro, setFiltro] = useState('all');
   const [editando, setEditando] = useState(null);
   const cartao = Object.fromEntries(d.cartoes.map((x) => [x.id, x]));
   const verbas = d.fixos.filter((f) => f.verba);
   const comprometido = d.fixos.reduce((s, f) => s + Number(f.valor), 0);
   const vis = d.fixos.filter((f) => !f.verba)
-    .filter((f) => filtro === 'all' || (filtro === 'pend' ? !f.lancado : !!f.parcelas_total))
-    .sort((a, b) => (a.lancado - b.lancado) || Number(b.valor) - Number(a.valor));
+    .filter((f) => filtro === 'all' || (filtro === 'pend' ? !f.lancado : !!f.parcelas_total));
+
+  // agrupado como no Orçamento: por categoria (maior total primeiro), "Parcelado terceiros" num grupo próprio no fim.
+  // Ordem fixa: pelo valor do item, para nada mudar de lugar quando você marca como lançado.
+  const grupos = {};
+  vis.forEach((f) => { const k = f.tipo_pagamento === 'Parcelado terceiros' ? 'terceiros' : (f.categoria_id || 'sem'); (grupos[k] = grupos[k] || []).push(f); });
+  const listaGrupos = Object.entries(grupos).map(([k, itens]) => ({
+    k, cat: c.catPorId[k], terceiros: k === 'terceiros',
+    itens: itens.sort((a, b) => Number(b.valor) - Number(a.valor) || a.descricao.localeCompare(b.descricao)),
+    falta: itens.reduce((s, f) => s + (f.lancado ? 0 : Number(f.valor)), 0),
+    peso: itens.reduce((s, f) => s + Number(f.valor), 0),
+  })).sort((a, b) => (a.terceiros - b.terceiros) || b.peso - a.peso || ((a.cat || {}).nome || '').localeCompare((b.cat || {}).nome || ''));
+  const pgT = PAGTO_COR['Parcelado terceiros'] || [];
 
   return html`
-    <div class="grade">
+    <div class="grade alinhada">
       <section class="card">
         <div class="linha-titulo"><h2>Resumo</h2><button class="btn claro" style="padding:8px 12px" onClick=${() => setEditando('novo')}>+ Novo</button></div>
         <div class="mini">
@@ -40,32 +51,38 @@ function Fixos({ d }) {
       </section>
       ${verbas.map((f) => html`<${Verba} d=${d} c=${c} f=${f} onEditar=${() => setEditando(f.id)} />`)}
       <section class="card" style="grid-column:1/-1">
-        <div class="chips">${[['pend', 'A lançar'], ['parc', 'Parcelados'], ['all', 'Todos']].map(([k, t]) =>
+        <div class="chips">${[['all', 'Todos'], ['pend', 'A lançar'], ['parc', 'Parcelados']].map(([k, t]) =>
           html`<button class=${'chip' + (filtro === k ? ' on' : '')} onClick=${() => setFiltro(k)}>${t}</button>`)}</div>
+        <span class="muted">Já caiu na fatura? Marque como lançado. Toque no valor para editar.</span>
         ${!vis.length && html`<span class="muted">Nada por aqui.</span>`}
+      </section>
+      ${listaGrupos.map((g) => html`<section class="card" key=${g.k}>
+        <div class="linha-titulo">${g.terceiros ? html`<${Tag} t="Parcelado terceiros" bg=${pgT[0]} fg=${pgT[1]} />`
+          : g.cat ? html`<${Tag} t=${g.cat.nome} bg=${g.cat.cor_bg} fg=${g.cat.cor_fg} />` : html`<${Tag} t="Sem categoria" />`}
+          <span class="muted">a lançar <b style="color:var(--tinta);font-size:14px">${brl(g.falta)}</b></span></div>
         <div class="lista">
-          ${vis.map((f) => {
+          ${g.itens.map((f) => {
             const cart = cartao[f.cartao_id], pg = PAGTO_COR[f.tipo_pagamento] || [];
-            const div = c.dividida(f) && f.tipo_pagamento !== 'Parcelado terceiros';
+            const div = c.dividida(f) && !g.terceiros;
             return html`<div class="item" key=${f.id}>
-              <${Check} on=${f.lancado} rotulo="Marcar como lançado" onClick=${() => atualizar('fixos', f.id, { lancado: !f.lancado })} />
               <div class="info" onClick=${() => setEditando(f.id)}>
                 <span class="desc">${f.descricao}</span>
                 ${div && html`<span style="font-size:12px;color:var(--acento-escuro);font-weight:500">Sua parte ${brl(c.minhaParte(f))}</span>`}
                 <span class="tags">
                   ${cart && html`<${Tag} t=${cart.nome} bg=${cart.cor_bg} fg=${cart.cor_fg} />`}
-                  <${Tag} t=${f.tipo_pagamento} bg=${pg[0]} fg=${pg[1]} />
-                  <${TagCat} c=${c.catPorId[f.categoria_id]} />
-                  <${TagTipo} t=${f.essencial ? 'Essencial' : 'Não essencial'} />
+                  ${!g.terceiros && html`<${Tag} t=${f.tipo_pagamento} bg=${pg[0]} fg=${pg[1]} />`}
+                  ${g.terceiros && html`<${TagCat} c=${c.catPorId[f.categoria_id]} />`}
+                  ${!g.terceiros && html`<${TagTipo} t=${f.essencial ? 'Essencial' : 'Não essencial'} />`}
                   ${f.parcelas_total && html`<${Tag} t=${(f.parcela_atual || 1) + '/' + f.parcelas_total} />`}
                   ${div && html`<${Tag} t="Dividida" bg="#E0E7FF" fg="#3730A3" />`}
                 </span>
               </div>
-              <${CampoValor} valor=${f.valor} cor=${f.lancado ? 'var(--suave)' : undefined} onSalvar=${(v) => atualizar('fixos', f.id, { valor: v })} />
+              <${CampoValor} valor=${f.valor} cor=${f.lancado ? 'var(--apagado)' : undefined} onSalvar=${(v) => atualizar('fixos', f.id, { valor: v })} />
+              <${Check} on=${f.lancado} rotulo="Marcar como lançado" onClick=${() => atualizar('fixos', f.id, { lancado: !f.lancado })} />
             </div>`;
           })}
         </div>
-      </section>
+      </section>`)}
     </div>
     ${editando && html`<${EditarFixo} d=${d} c=${c} fixo=${editando === 'novo' ? null : d.fixos.find((x) => x.id === editando)} onFechar=${() => setEditando(null)} />`}`;
 }
