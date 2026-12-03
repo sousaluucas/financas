@@ -6,6 +6,20 @@ import { Check, CampoValor, Folha, Escolha, Interruptor, TagTipo, TagCat, BotaoE
 
 const TIPOS = ['Essencial', 'Não essencial', 'Investimento', 'Cartão'];
 
+// "vence dia X": vermelho se atrasada, amarelo se vence em até 3 dias (só no mês corrente)
+export function situacaoVenc(o, d) {
+  const hoje = new Date();
+  const corrente = d.mes.ano === hoje.getFullYear() && d.mes.mes === hoje.getMonth() + 1;
+  if (!o.dia_vencimento || o.pago || !corrente) return 'ok';
+  const falta = o.dia_vencimento - hoje.getDate();
+  return falta < 0 ? 'atrasada' : falta <= 3 ? 'perto' : 'ok';
+}
+const TagVenc = ({ o, d }) => {
+  const s = situacaoVenc(o, d);
+  const [bg, fg, t] = s === 'atrasada' ? ['#FEE2E2', '#991B1B', 'atrasada · dia ' + o.dia_vencimento] : s === 'perto' ? ['#FEF3C7', '#92400E', 'vence dia ' + o.dia_vencimento] : ['#F1F5F9', '#475569', 'vence dia ' + o.dia_vencimento];
+  return html`<${Tag} t=${t} bg=${bg} fg=${fg} />`;
+};
+
 export function Orcamento({ d }) {
   const c = calcular(d);
   const [editando, setEditando] = useState(null); // id | 'nova' | null
@@ -59,7 +73,8 @@ export function Orcamento({ d }) {
             return html`<div class="item" key=${o.id}>
               <div class="info" onClick=${() => setEditando(o.id)}>
                 <span class="desc">${o.descricao}</span>
-                ${o.tipo !== 'Cartão' && (!g.cat || g.cat.nome !== o.tipo) && html`<span class="tags"><${TagTipo} t=${o.tipo} /></span>`}
+                <span class="tags">${o.tipo !== 'Cartão' && (!g.cat || g.cat.nome !== o.tipo) && html`<${TagTipo} t=${o.tipo} />`}
+                  ${o.dia_vencimento && html`<${TagVenc} o=${o} d=${d} />`}</span>
               </div>
               <${CampoValor} valor=${o.pago ? 0 : v} desabilitado=${o.pago || o.auto === 'fixo'} cor=${o.pago ? 'var(--apagado)' : undefined}
                 onSalvar=${(n) => atualizar('orcamento', o.id, o.auto === 'fatura' ? { valor: n, valor_manual: true } : { valor: n })} />
@@ -81,13 +96,14 @@ export function Orcamento({ d }) {
 function EditarConta({ d, c, conta, onFechar }) {
   const nova = !conta;
   const [f, setF] = useState(() => conta ? { ...conta, valorTxt: String(conta.valor).replace('.', ',') }
-    : { descricao: '', valorTxt: '', categoria_id: null, tipo: 'Essencial', repete: false });
+    : { descricao: '', valorTxt: '', categoria_id: null, tipo: 'Essencial', repete: false, dia_vencimento: null });
   const set = (p) => setF({ ...f, ...p });
   const cats = d.categorias;
 
   const salvar = async () => {
     if (!f.descricao.trim()) return;
-    const dados = { descricao: f.descricao.trim(), categoria_id: f.categoria_id, tipo: f.tipo, repete: f.repete };
+    const dia = parseInt(f.dia_vencimento, 10);
+    const dados = { descricao: f.descricao.trim(), categoria_id: f.categoria_id, tipo: f.tipo, repete: f.repete, dia_vencimento: dia >= 1 && dia <= 31 ? dia : null };
     if (f.auto !== 'fixo') dados.valor = num(f.valorTxt);
     if (f.auto === 'fatura') dados.valor_manual = f.valor_manual;
     if (nova) await inserir('orcamento', dados); else await atualizar('orcamento', conta.id, dados);
@@ -100,6 +116,7 @@ function EditarConta({ d, c, conta, onFechar }) {
       : html`<label class="rotulo">Valor<input class="entrada" inputmode="decimal" placeholder="R$ 0,00" value=${f.valorTxt} onInput=${(e) => set({ valorTxt: e.target.value })} /></label>`}
     ${f.auto === 'fatura' && html`<div class="interruptor"><span>Usar o valor que eu digitei<br /><span class="muted">${f.valor_manual ? 'Desligue para usar a soma das compras capturadas' : 'Agora: soma das compras capturadas (' + brl(c.comprasDoCartao(f.cartao_id)) + ')'}</span></span>
       <${Interruptor} on=${f.valor_manual} rotulo="Usar valor digitado" onClick=${() => set({ valor_manual: !f.valor_manual })} /></div>`}
+    <label class="rotulo">Dia do vencimento (opcional)<input class="entrada" inputmode="numeric" placeholder="Ex.: 10" value=${f.dia_vencimento || ''} onInput=${(e) => set({ dia_vencimento: e.target.value.replace(/\D/g, '').slice(0, 2) })} /></label>
     <${Escolha} rotulo="Categoria" valor=${f.categoria_id} onEscolher=${(v) => {
       const cat = cats.find((x) => x.id === v); set({ categoria_id: v, tipo: cat && nova ? cat.tipo_padrao : f.tipo });
     }} opcoes=${cats.map((x) => ({ valor: x.id, rotulo: x.nome }))} />

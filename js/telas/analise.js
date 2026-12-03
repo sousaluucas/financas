@@ -1,6 +1,7 @@
 import { html, useState, brl, Tag, CORES, MES_CURTO, NOMES_MES } from '../lib.js';
 import { calcular, projetar, agrupar } from '../calc.js';
 import { CustoPorCategoria } from './custo.js';
+import { Historico } from './historico.js';
 import { atualizar, inserir, remover } from '../dados.js';
 import { Escolha, Folha, BotaoExcluir } from '../componentes.js';
 
@@ -59,6 +60,8 @@ export function Analise({ d, aba, ir }) {
             html`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#3F4652"><span>${i.desc} <span class="muted">· ${i.origem}</span></span><span>${brl(i.valor)}</span></div>`)}</div>`}
         </div>`)}</div>
       </section>
+
+      <${Historico} d=${d} />
 
       <section class="card">
         <h2>Meus parcelados</h2>

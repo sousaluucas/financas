@@ -3,6 +3,7 @@ import { calcular } from '../calc.js';
 import { Virada } from './virada.js';
 import { Atalho } from './atalho.js';
 import { CustoPorCategoria } from './custo.js';
+import { situacaoVenc } from './orcamento.js';
 import { carregar, definirFechado } from '../dados.js';
 import { Folha } from '../componentes.js';
 
@@ -11,6 +12,9 @@ export function Inicio({ d, aba, ir }) {
   if (aba === 'inicio/virar') return html`<${Virada} d=${d} ir=${ir} />`;
   if (aba === 'inicio/atalho') return html`<${Atalho} d=${d} />`;
   const c = calcular(d);
+  const hojeDia = new Date().getDate();
+  const vencendo = d.orcamento.filter((o) => situacaoVenc(o, d) !== 'ok' && c.valorOrc(o) > 0).sort((a, b) => a.dia_vencimento - b.dia_vencimento);
+  const rotVenc = (o) => o.dia_vencimento < hojeDia ? `Atrasada · venceu dia ${o.dia_vencimento}` : o.dia_vencimento === hojeDia ? 'Vence hoje' : o.dia_vencimento === hojeDia + 1 ? 'Vence amanhã' : `Vence dia ${o.dia_vencimento}`;
   const corDisp = c.disponivel < -0.004 ? '#FF8A80' : '#4ADE80';
   const corSem = c.porSemana < -0.004 ? '#FF8A80' : '#4ADE80';
   const pctRenda = c.renda > 0 ? Math.round((c.custoVida / c.renda) * 100) : 0;
@@ -51,6 +55,13 @@ export function Inicio({ d, aba, ir }) {
         </div>
       </section>
 
+      ${vencendo.length > 0 && html`<section class="card" style="grid-column:1/-1">
+        <div class="linha-titulo"><h2>Vencem nos próximos dias</h2><a href="#orcamento" style="font-size:13px;font-weight:600">Orçamento</a></div>
+        <div class="lista">${vencendo.map((o) => { const s = situacaoVenc(o, d); return html`<div class="item">
+          <div class="info" style="cursor:default"><span class="desc">${o.descricao}</span>
+            <span style=${{ fontSize: '12px', fontWeight: 600, color: s === 'atrasada' ? 'var(--vermelho)' : '#92400E' }}>${rotVenc(o)}</span></div>
+          <span class="valor">${brl(c.valorOrc(o))}</span></div>`; })}</div>
+      </section>`}
       <${CustoPorCategoria} c=${c} estilo="grid-column:1/-1" />
     </div>
     ${confirmar && html`<${Folha} titulo=${(d.mes.fechado ? 'Reabrir ' : 'Fechar ') + NOMES_MES[d.mes.mes - 1]} onFechar=${() => setConfirmar(false)}>
