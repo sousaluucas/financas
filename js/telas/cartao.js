@@ -101,7 +101,7 @@ function Verba({ d, c, f, onEditar }) {
       title="Toque para remover" onClick=${() => confirm('Remover este lançamento de ' + brl(a.valor) + '?') && remover('abastecimentos', a.id)}>
       ${a.data.slice(8, 10)}/${a.data.slice(5, 7)} · ${brl(a.valor)} ✕</button>`)}</div>
     <div style="display:flex;gap:8px">
-      <input class="entrada" style="flex:1;min-width:0" inputmode="decimal" placeholder="Valor abastecido" value=${txt} onInput=${(e) => setTxt(e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && abater()} />
+      <input class="entrada" style="flex:1;min-width:0" inputmode="decimal" placeholder=${/gasolin|combust/i.test(f.descricao) ? 'Valor abastecido' : 'Valor gasto'} value=${txt} onInput=${(e) => setTxt(e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && abater()} />
       <button class="btn" onClick=${abater}>Abater</button>
     </div>
     <span class="muted">Na virada de mês, a verba volta cheia.</span>
@@ -147,7 +147,7 @@ function EditarFixo({ d, c, fixo, onFechar }) {
     <${Escolha} rotulo="Categoria" valor=${f.categoria_id} onEscolher=${(v) => set({ categoria_id: v })} opcoes=${d.categorias.map((x) => ({ valor: x.id, rotulo: x.nome }))} />
     <a href="#analise/categorias" style="font-size:13px;font-weight:600;margin-top:-6px">+ Cadastrar ou editar categorias</a>
     <${Escolha} rotulo="Tipo" valor=${f.essencial ? 'Essencial' : 'Não essencial'} onEscolher=${(v) => set({ essencial: v === 'Essencial' })} opcoes=${['Essencial', 'Não essencial']} />
-    <div class="interruptor"><span>Verba do mês<br /><span class="muted">Ex.: Gasolina — você define um valor e vai abatendo</span></span>
+    <div class="interruptor"><span>Verba do mês<br /><span class="muted">Ex.: Gasolina, Limpeza — você define um valor e vai abatendo a cada gasto</span></span>
       <${Interruptor} on=${f.verba} rotulo="Verba do mês" onClick=${() => set({ verba: !f.verba })} /></div>
     ${!f.verba && html`<div class="interruptor"><span>Já lançado na fatura deste mês</span><${Interruptor} on=${f.lancado} rotulo="Lançado" onClick=${() => set({ lancado: !f.lancado })} /></div>`}
 

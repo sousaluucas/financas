@@ -60,7 +60,7 @@ export function Virada({ d, ir }) {
       <span class="muted">Revise o que muda. ${NOMES_MES[d.mes.mes - 1]} fica guardado.</span></div></div>
     <div class="grade">
       <section class="card"><h2>Automático</h2>
-        <span style="font-size:13px;line-height:1.5">✓ Fixos, contas e salários voltam para “não pago”<br />✓ Saldos das contas zerados<br />✓ Faturas começam em R$ 0 e sobem com as compras<br />✓ Verbas (ex.: Gasolina) voltam cheias<br />✓ Valores editados passam como estão</span>
+        <span style="font-size:13px;line-height:1.5">✓ Fixos, contas e salários voltam para “não pago”<br />✓ Saldos das contas zerados<br />✓ Faturas começam em R$ 0 e sobem com as compras<br />✓ Verbas (ex.: Gasolina, Limpeza) voltam cheias<br />✓ Valores editados passam como estão</span>
         ${naoRepetem.length > 0 && html`<${Lista} titulo="NÃO VÃO (marcadas como “só neste mês”)" itens=${naoRepetem.map((o) => o.descricao)} />`}
       </section>
       <section class="card"><h2>Parcelas</h2>
