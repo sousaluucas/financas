@@ -13,11 +13,10 @@ const TOKEN = (args.widgetParameter || '').trim();
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 const COR = {
-  topo: new Color('#FFFFFF'), base: new Color('#EEF0FF'),
-  tinta: new Color('#15181D'), suave: new Color('#6B7280'),
-  verde: new Color('#15803D'), vermelho: new Color('#DC2626'),
-  indigo: new Color('#4F46E5'), indigoEscuro: new Color('#3730A3'), pilula: new Color('#E0E7FF'),
-  trilho: new Color('#E4E7EC'), alerta: new Color('#B45309'),
+  topo: new Color('#E0F2FE'), base: new Color('#EDE9FE'), vidro: new Color('#FFFFFF', 0.65),
+  tinta: new Color('#15181D'), suave: new Color('#4B5563'),
+  vermelho: new Color('#DC2626'), indigo: new Color('#4F46E5'), alerta: new Color('#B45309'),
+  aneis: ['#4F46E5', '#0284C7', '#0D9488'],
 };
 
 function brl(v, centavos = true) {
@@ -68,70 +67,57 @@ function texto(pai, t, tam, cor, peso = 'regular') {
   return x;
 }
 
-function icone(pai, nome, tam, cor) {
-  const i = pai.addImage(SFSymbol.named(nome).image);
-  i.imageSize = new Size(tam, tam); i.tintColor = cor;
-  return i;
-}
-
-// anel de progresso (verba usada), desenhado como imagem
-function anel(parte, lado, cor) {
+// anéis concêntricos: um por verba (de fora para dentro), mostram quanto já foi usado
+function aneis(verbas, lado) {
   const c = new DrawContext();
   c.size = new Size(lado, lado); c.opaque = false; c.respectScreenScale = true;
-  const esp = lado * 0.11, r = (lado - esp) / 2, cx = lado / 2, cy = lado / 2;
-  const ponto = (ang) => new Point(cx + r * Math.cos(ang), cy + r * Math.sin(ang));
-  const arco = (de, ate, cr) => {
-    const p = new Path(); const n = Math.max(2, Math.ceil((ate - de) / 0.05));
+  const esp = lado * 0.13, cx = lado / 2, cy = lado / 2, ini = -Math.PI / 2;
+  const arco = (r, de, ate, cor) => {
+    const ponto = (ang) => new Point(cx + r * Math.cos(ang), cy + r * Math.sin(ang));
+    const p = new Path(); const n = Math.max(2, Math.ceil((ate - de) / 0.04));
     p.addLines(Array.from({ length: n + 1 }, (_, i) => ponto(de + (ate - de) * i / n)));
-    c.addPath(p); c.setStrokeColor(cr); c.setLineWidth(esp); c.strokePath();
-    [de, ate].forEach((a) => { const q = ponto(a); c.setFillColor(cr); c.fillEllipse(new Rect(q.x - esp / 2, q.y - esp / 2, esp, esp)); });
+    c.addPath(p); c.setStrokeColor(cor); c.setLineWidth(esp); c.strokePath();
+    [de, ate].forEach((ang) => { const q = ponto(ang); c.setFillColor(cor); c.fillEllipse(new Rect(q.x - esp / 2, q.y - esp / 2, esp, esp)); });
   };
-  const ini = -Math.PI / 2;
-  arco(ini, ini + 2 * Math.PI, COR.trilho);
-  const k = Math.max(0, Math.min(1, parte));
-  if (k > 0.005) arco(ini, ini + 2 * Math.PI * k, cor);
+  verbas.forEach((v, i) => {
+    const r = lado / 2 - esp / 2 - i * (esp + 2);
+    if (r < esp) return;
+    arco(r, ini, ini + 2 * Math.PI, new Color(COR.aneis[i], 0.2));
+    const k = Math.max(0, Math.min(1, v.verba > 0 ? v.usado / v.verba : 0));
+    if (k > 0.005) arco(r, ini, ini + 2 * Math.PI * k, new Color(COR.aneis[i]));
+  });
   return c.getImage();
-}
-
-function pilula(pai, d) {
-  const p = pai.addStack();
-  p.backgroundColor = COR.pilula; p.cornerRadius = 10; p.setPadding(5, 9, 5, 9); p.centerAlignContent();
-  icone(p, 'calendar', 11, COR.indigoEscuro); p.addSpacer(5);
-  texto(p, brl(d.por_semana, false) + ' / semana', 13, COR.indigoEscuro, 'semibold');
 }
 
 function blocoDisponivel(pai, d, grande) {
   const col = pai.addStack(); col.layoutVertically();
-  const cab = col.addStack(); cab.centerAlignContent();
-  icone(cab, 'wallet.pass.fill', 13, COR.indigo); cab.addSpacer(5);
   const nome = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][d.mes - 1];
-  texto(cab, nome + (d.fechado ? ' · fechado' : ''), 13, COR.suave, 'semibold');
-  col.addSpacer(grande ? 12 : 8);
-  texto(col, brl(d.disponivel, false), grande ? 40 : 30, d.disponivel < 0 ? COR.vermelho : COR.verde, 'bold');
+  texto(col, nome + (d.fechado ? ' · fechado' : ''), 12, COR.suave, 'semibold');
+  col.addSpacer(2);
+  texto(col, brl(d.disponivel, false), grande ? 38 : 30, d.disponivel < 0 ? COR.vermelho : COR.tinta, 'bold');
   texto(col, 'disponível no mês', 12, COR.suave, 'medium');
-  col.addSpacer(grande ? 12 : 8);
-  pilula(col, d);
-  col.addSpacer(4);
-  texto(col, d.semanas + (d.semanas === 1 ? ' semana restante' : ' semanas restantes'), 11, COR.suave, 'medium');
+  col.addSpacer(grande ? 12 : 10);
+  const sem = col.addStack(); sem.bottomAlignContent();
+  texto(sem, brl(d.por_semana, false), grande ? 20 : 17, d.por_semana < 0 ? COR.vermelho : COR.indigo, 'semibold');
+  sem.addSpacer(4);
+  texto(sem, '/ semana', 12, COR.suave, 'medium');
 }
 
-function verbaAnel(pai, v, lado) {
-  const col = pai.addStack(); col.layoutVertically(); col.centerAlignContent();
-  const z = col.addStack(); z.size = new Size(lado, lado);
-  z.backgroundImage = anel(v.verba > 0 ? v.usado / v.verba : 0, lado, v.falta > 0 ? COR.indigo : COR.alerta);
-  z.centerAlignContent();
-  const meio = z.addStack(); meio.layoutVertically();
-  const t = texto(meio, brl(v.falta, false).replace('R$ ', ''), lado > 60 ? 15 : 13, COR.tinta, 'bold'); t.centerAlignText();
-  const f = texto(meio, 'falta', 10, COR.suave, 'medium'); f.centerAlignText();
-  col.addSpacer(5);
-  const linha = col.addStack(); linha.size = new Size(lado + 8, 0);
-  const n = texto(linha, v.nome, 12, COR.tinta, 'semibold'); n.centerAlignText();
-}
-
-function blocoVerbas(pai, d, lado, espaco) {
-  const linha = pai.addStack(); linha.centerAlignContent();
-  if (!d.verbas.length) { texto(linha, 'Sem verbas no mês', 12, COR.suave); return; }
-  d.verbas.slice(0, 3).forEach((v, i) => { if (i) linha.addSpacer(espaco); verbaAnel(linha, v, lado); });
+function cartaoVerbas(pai, d, lado) {
+  const v = d.verbas.slice(0, 3);
+  const card = pai.addStack();
+  card.backgroundColor = COR.vidro; card.cornerRadius = 16; card.setPadding(10, 10, 10, 12); card.centerAlignContent();
+  if (!v.length) { texto(card, 'Sem verbas', 12, COR.suave, 'medium'); return; }
+  const img = card.addImage(aneis(v, lado)); img.imageSize = new Size(lado, lado);
+  card.addSpacer(8);
+  const leg = card.addStack(); leg.layoutVertically();
+  v.forEach((x, i) => {
+    if (i) leg.addSpacer(lado > 70 ? 8 : 4);
+    const l = leg.addStack(); l.centerAlignContent();
+    texto(l, '●', 9, new Color(COR.aneis[i])); l.addSpacer(4);
+    texto(l, x.nome, 12, COR.tinta, 'medium');
+    texto(leg, brl(x.falta, false), lado > 70 ? 15 : 12, x.falta > 0 ? COR.tinta : COR.alerta, 'bold');
+  });
 }
 
 function rodape(pai, d) {
@@ -167,7 +153,7 @@ async function montar() {
 
   const g = new LinearGradient();
   g.colors = [COR.topo, COR.base]; g.locations = [0, 1];
-  g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1);
+  g.startPoint = new Point(0.3, 0); g.endPoint = new Point(0.7, 1);
   w.backgroundGradient = g;
   w.setPadding(16, 16, 16, 16);
   if (d.erro || d.vazio) {
@@ -182,13 +168,11 @@ async function montar() {
     const linha = w.addStack(); linha.centerAlignContent();
     blocoDisponivel(linha, d, false);
     linha.addSpacer();
-    blocoVerbas(linha, d, 58, 10);
+    cartaoVerbas(linha, d, 62);
   } else {
     blocoDisponivel(w, d, true);
     w.addSpacer(20);
-    texto(w, 'Verbas do mês', 13, COR.suave, 'semibold');
-    w.addSpacer(10);
-    blocoVerbas(w, d, 76, 22);
+    cartaoVerbas(w, d, 96);
   }
   w.addSpacer();
   rodape(w, d);
