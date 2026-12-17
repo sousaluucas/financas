@@ -13,9 +13,9 @@ const TOKEN = (args.widgetParameter || '').trim();
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 const COR = {
-  fundo: new Color('#15181D'), tinta: Color.white(), suave: new Color('#9AA1AC'),
-  verde: new Color('#4ADE80'), vermelho: new Color('#F87171'),
-  barra: new Color('#818CF8'), trilho: new Color('#2A2E37'), alerta: new Color('#FBBF24'),
+  fundo: Color.white(), tinta: new Color('#15181D'), suave: new Color('#5B6270'),
+  verde: new Color('#15803D'), vermelho: new Color('#DC2626'),
+  barra: new Color('#4F46E5'), trilho: new Color('#E4E7EC'), alerta: new Color('#B45309'),
 };
 
 function brl(v, centavos = true) {
