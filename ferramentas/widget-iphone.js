@@ -4,12 +4,15 @@
 // COMO USAR
 // 1. No Scriptable, toque em "+", cole este código e dê o nome "Finanças".
 // 2. Na tela inicial: segure, "Editar", "+", Scriptable, escolha o tamanho e adicione.
-// 3. Segure o widget, "Editar Widget": Script = Finanças, Ao Interagir = Abrir URL,
-//    Parâmetro = o código secreto da casa (o mesmo do atalho do C6, em Ajustes no app).
+// 3. Cole o código secreto da casa (o mesmo do atalho do C6, em Ajustes no app) em TOKEN_AQUI, logo abaixo,
+//    ou no campo Parâmetro do widget. Depois: segure o widget, "Editar Widget", Script = Finanças.
 // O código secreto fica só no seu iPhone. Ele não vai no código nem no repositório.
 
 const APP = 'https://sousaluucas.github.io/financas/';
-const TOKEN = (args.widgetParameter || '').trim();
+// ▼▼▼ COLE O SEU CÓDIGO SECRETO ENTRE AS ASPAS ABAIXO (ou deixe vazio e use o Parâmetro do widget) ▼▼▼
+const TOKEN_AQUI = '';
+// ▲▲▲
+const TOKEN = (args.widgetParameter || TOKEN_AQUI || '').trim();
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 const COR = {
@@ -55,7 +58,7 @@ async function dados() {
   try { return await buscar(); }
   catch (e) {
     if (fm.fileExists(cache)) { const d = JSON.parse(fm.readString(cache)); d.antigo = true; return d; }
-    return { erro: TOKEN ? 'Sem conexão com o app' : 'Coloque o código secreto no Parâmetro do widget' };
+    return { erro: TOKEN ? 'Sem conexão com o app' : 'Cole o código secreto em TOKEN_AQUI, no script' };
   }
 }
 
