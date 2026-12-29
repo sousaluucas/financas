@@ -28,7 +28,7 @@ Início · Orçamento · Cartão (sub-abas: Cartão fixo [padrão] e Fatura) · 
 - **Fechar mês** (botão no Início): `meses.fechado`; bloqueia qualquer edição das tabelas do mês até reabrir. Faixa do mês mostra "Mês fechado · só leitura".
 - **Devedores**: recorrência mensal | parcelado | avulso. A virada de mês **nunca apaga devedor**.
 - **Virada de mês**: copia tudo para o mês seguinte; desmarca fixos/contas/salários; zera saldos; faturas começam em 0; verba volta cheia; parcelas avançam e as que terminaram saem; contas com `repete=false` não vão; devedores mensais e parcelados voltam como não pagos, avulsos ficam como estão.
-- **Atalhos do iPhone**: notificação do C6 → função `registrar_compra` (token da casa). Menu: À vista | Parcelado (n vezes) | É de outra pessoa | Dividida | Não lançar. Sem resposta → "revisar". Estornos não têm notificação: botão Estornar + conferência com a fatura.
+- **Atalhos do iPhone**: notificação do C6 → função `registrar_compra` (token da casa; devolve `titulo` "R$ X em LOJA" para o menu). Menu: À vista | Parcelado (n vezes) | É de outra pessoa | Dividida | Não lançar. Sem resposta → "revisar". Estornos não têm notificação: botão Estornar + conferência com a fatura.
 
 - **Widget do iPhone** (app Scriptable): `ferramentas/widget-iphone.js` chama a função `resumo_widget` (token da casa no Parâmetro do widget, nunca no código). Mostra disponível, por semana e verbas.
 
