@@ -1,6 +1,7 @@
 import { html, useState, useEffect, brl, num, Tag, sb, CORES, NOMES_MES } from '../lib.js';
 import { BotaoExcluir } from '../componentes.js';
-import { classificar, acompanhar, lerCsv, paraLancamentos, vencimentoDoNome, REGRAS_INICIAIS, chaveDaRegra, nomeDeGrupo, mesDeReferencia } from '../fatura-calc.js';
+import { carregar } from '../dados.js';
+import { classificar, acompanhar, lerCsv, paraLancamentos, vencimentoDoNome, REGRAS_INICIAIS, chaveDaRegra, nomeDeGrupo, mesDeReferencia, mesVizinho } from '../fatura-calc.js';
 
 // ---------- dados ----------
 const paraApp = (l) => ({ ...l, valor: Number(l.valor) });
@@ -58,9 +59,16 @@ export function Fatura({ d }) {
   const casaId = d.casa.id;
   const [base, setBase] = useState(null); // { faturas, regras, config }
   const [erro, setErro] = useState(null);
-  const [selId, setSelId] = useState(null);
-  const [lancs, setLancs] = useState(null);
-  const [anteriores, setAnteriores] = useState(null);
+  // dados da fatura do mês escolhido e da anterior: { id, lancs, anteriores }
+  const [dados, setDados] = useState(null);
+
+  // o mês escolhido no topo do app é o mês das compras; a fatura dele é a que vence no mês seguinte
+  const refSel = `${d.mes.ano}-${String(d.mes.mes).padStart(2, '0')}`;
+  const refAnt = mesVizinho(refSel, -1);
+  const faturaSel = base ? base.faturas.find((f) => mesDeReferencia(f.vencimento) === refSel) || null : null;
+  const faturaAnt = base ? base.faturas.find((f) => mesDeReferencia(f.vencimento) === refAnt) || null : null;
+  const idSel = faturaSel ? faturaSel.id : null;
+  const idAnt = faturaAnt ? faturaAnt.id : null;
 
   const carregarBase = async () => {
     try {
@@ -97,28 +105,22 @@ export function Fatura({ d }) {
   };
   useEffect(() => { carregarBase(); }, []);
 
+  // lançamentos da fatura do mês escolhido e da anterior (para o comparativo)
   useEffect(() => {
-    if (base && (!selId || !base.faturas.some((f) => f.id === selId))) setSelId(base.faturas[0] ? base.faturas[0].id : null);
-  }, [base]);
-
-  // lançamentos da fatura escolhida e da anterior (para o comparativo)
-  useEffect(() => {
-    if (!base || !selId) { setLancs(null); setAnteriores(null); return; }
-    const i = base.faturas.findIndex((f) => f.id === selId);
-    const anterior = base.faturas[i + 1];
+    if (!base) return;
+    if (!idSel) { setDados(null); return; }
     let vivo = true;
     (async () => {
       const [a, b] = await Promise.all([
-        sb.from('fatura_lancamentos').select('*').eq('fatura_id', selId).order('data'),
-        anterior ? sb.from('fatura_lancamentos').select('*').eq('fatura_id', anterior.id) : Promise.resolve({ data: null, error: null })
+        sb.from('fatura_lancamentos').select('*').eq('fatura_id', idSel).order('data'),
+        idAnt ? sb.from('fatura_lancamentos').select('*').eq('fatura_id', idAnt) : Promise.resolve({ data: null, error: null })
       ]);
       if (!vivo) return;
       if (a.error || b.error) { setErro((a.error || b.error).message); return; }
-      setLancs((a.data || []).map(paraApp));
-      setAnteriores(b.data ? b.data.map(paraApp) : null);
+      setDados({ id: idSel, lancs: (a.data || []).map(paraApp), anteriores: b.data ? b.data.map(paraApp) : null });
     })();
     return () => { vivo = false; };
-  }, [selId, base]);
+  }, [idSel, idAnt, base]);
 
   if (erro) return html`<section class="card"><h2>Não consegui abrir as faturas</h2><span class="muted">${erro}</span></section>`;
   if (!base) return html`<div class="carregando">Carregando faturas…</div>`;
@@ -127,10 +129,10 @@ export function Fatura({ d }) {
   const limite = Number(cfg.limite_combustivel) || 400;
   // a fatura inteira entra, de todos os cartões
   const opcoes = { regras: base.regras, limite };
+  const lancs = dados && dados.id === idSel ? dados.lancs : null;
+  const anteriores = dados && dados.id === idSel ? dados.anteriores : null;
   const atual = lancs && lancs.length ? classificar(lancs, opcoes) : null;
   const anterior = anteriores && anteriores.length ? classificar(anteriores, opcoes) : null;
-  const faturaSel = base.faturas.find((f) => f.id === selId);
-  const faturaAnt = base.faturas[base.faturas.findIndex((f) => f.id === selId) + 1];
   // sugestões para trocar a categoria: as que já existem nas regras e nesta fatura
   const nomesCategorias = [...base.regras.map((r) => r.grupo), ...(atual ? atual.grupos.map((g) => g.nome) : [])];
   const categorias = [...new Set(nomesCategorias.map((n) => nomeDeGrupo(n, nomesCategorias)))]
@@ -139,25 +141,42 @@ export function Fatura({ d }) {
   return html`
     <div class="topo"><div><h1>Fatura</h1><span class="sub">Análise da fatura do cartão</span></div></div>
     <div class="grade">
-      <${Importar} casaId=${casaId} senhaSalva=${cfg.senha_zip || null} onImportou=${async (id) => { await carregarBase(); setSelId(id); }} />
+      <${Importar} casaId=${casaId} senhaSalva=${cfg.senha_zip || null} onImportou=${async (_id, venc) => { await carregarBase(); const ref = mesDeReferencia(venc); if (ref !== refSel) irParaMes(d, ref); }} />
 
-      ${base.faturas.length > 0 && html`<section class="card">
-        <h2>Faturas</h2>
-        <div class="chips">${base.faturas.map((f) => html`<button class=${'chip' + (f.id === selId ? ' on' : '')} onClick=${() => setSelId(f.id)}>${mesDe(refISO(f.vencimento))} ${anoDe(refISO(f.vencimento))} · venc. ${fmtData(f.vencimento)}</button>`)}</div>
-      </section>`}
-
-      ${atual && faturaSel && html`<${Analise} atual=${atual} anterior=${anterior} atualVenc=${faturaSel.vencimento}
+      ${!faturaSel
+        ? html`<${SemFatura} refSel=${refSel} meses=${base.faturas.map((f) => mesDeReferencia(f.vencimento))} temFaturas=${base.faturas.length > 0} />`
+        : !lancs ? html`<section class="card"><span class="muted">Carregando a análise…</span></section>`
+        : !atual ? html`<section class="card"><span class="muted">Esta fatura não tem lançamentos.</span></section>`
+        : html`<${Analise} atual=${atual} anterior=${anterior} atualVenc=${faturaSel.vencimento}
         antVenc=${faturaAnt ? faturaAnt.vencimento : null} limite=${limite} casaId=${casaId} categorias=${categorias} onMudou=${carregarBase} />`}
-      ${!base.faturas.length && html`<section class="card"><span class="muted">Importe a primeira fatura para ver a análise.</span></section>`}
-      ${base.faturas.length > 0 && faturaSel && html`<section class="card" style="align-items:flex-start">
+      ${faturaSel && html`<section class="card" style="align-items:flex-start">
         <span class="muted">Apagar esta fatura remove os lançamentos dela da análise.</span>
         <${BotaoExcluir} texto="Apagar esta fatura" confirmar=${`Apagar a fatura de ${mesDe(refISO(faturaSel.vencimento))} (venc. ${fmtData(faturaSel.vencimento)})?`}
-          onExcluir=${async () => { await sb.from('faturas_importadas').delete().eq('id', faturaSel.id); setSelId(null); await carregarBase(); }} />
+          onExcluir=${async () => { await sb.from('faturas_importadas').delete().eq('id', faturaSel.id); await carregarBase(); }} />
       </section>`}
 
       <${Configuracao} casaId=${casaId} config=${cfg} onSalvo=${carregarBase} />
       <${Regras} casaId=${casaId} regras=${base.regras} onMudou=${carregarBase} />
     </div>`;
+}
+
+// Mês escolhido sem fatura importada: explica de onde a análise vem
+function SemFatura({ refSel, meses, temFaturas }) {
+  const nomeDoMes = (ref) => NOMES_MES[Number(ref.slice(5, 7)) - 1];
+  const nome = (ref) => `${nomeDoMes(ref)} ${ref.slice(0, 4)}`;
+  return html`<section class="card">
+    <h2>Sem fatura de ${nome(refSel)}</h2>
+    <span class="muted">As compras de ${nomeDoMes(refSel)} aparecem aqui quando a fatura que vence em ${nomeDoMes(mesVizinho(refSel, 1))} for importada.</span>
+    ${temFaturas
+      ? html`<span class="muted">Já importadas: ${[...new Set(meses)].sort().reverse().map(nome).join(' · ')}</span>`
+      : html`<span class="muted">Importe a primeira fatura para ver a análise.</span>`}
+  </section>`;
+}
+
+// Troca o mês do app para o mês das compras da fatura importada (se o mês existir no app)
+function irParaMes(d, ref) {
+  const m = d.meses.find((x) => Number(x.ano) === Number(ref.slice(0, 4)) && Number(x.mes) === Number(ref.slice(5, 7)));
+  if (m) carregar(m.id);
 }
 
 // ---------- importar ----------
@@ -181,7 +200,7 @@ function Importar({ casaId, senhaSalva, onImportou }) {
       setArquivo(null);
       setSenha('');
       setVencManual('');
-      await onImportou(r.faturaId);
+      await onImportou(r.faturaId, r.vencimento);
     } catch (e) {
       console.error(e);
       setStatus({ ok: false, texto: e.message || 'Não consegui importar.' });

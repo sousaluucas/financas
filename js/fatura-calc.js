@@ -102,6 +102,13 @@ export function mesDeReferencia(vencimento) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
+// Mês "AAAA-MM" deslocado em meses (delta = -1 é o mês anterior)
+export function mesVizinho(ref, delta) {
+  const [a, m] = String(ref).split('-').map(Number);
+  const d = new Date(Date.UTC(a, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 // ---------- grupo de cada lançamento ----------
 // Nome do estabelecimento sem a parte que o banco põe antes do "*" (EC *SHELLBOX → SHELLBOX)
 export function nomeEstabelecimento(descricao) {
