@@ -1,12 +1,14 @@
 import { html, useState, useEffect, brl, num, Tag, sb, CORES, NOMES_MES } from '../lib.js';
 import { BotaoExcluir } from '../componentes.js';
-import { classificar, acompanhar, lerCsv, paraLancamentos, vencimentoDoNome, REGRAS_INICIAIS, chaveDaRegra, nomeDeGrupo } from '../fatura-calc.js';
+import { classificar, acompanhar, lerCsv, paraLancamentos, vencimentoDoNome, REGRAS_INICIAIS, chaveDaRegra, nomeDeGrupo, mesDeReferencia } from '../fatura-calc.js';
 
 // ---------- dados ----------
 const paraApp = (l) => ({ ...l, valor: Number(l.valor) });
 const fmtData = (iso) => { const [a, m, d] = String(iso).slice(0, 10).split('-'); return `${d}/${m}/${a}`; };
 const fmtDia = (iso) => { const [, m, d] = String(iso).slice(0, 10).split('-'); return `${d}/${m}`; };
 const arred = (x) => Math.round(x * 100) / 100;
+// Dia 1 do mês das compras (ex.: fatura que vence em 05/01 → 2026-12-01). Formatar com mesDe/anoDe.
+const refISO = (venc) => `${mesDeReferencia(venc)}-01`;
 
 // Lê o CSV direto, ou abre o zip com senha (zip.js carrega só quando precisa)
 async function lerArquivo(arquivo, senha) {
@@ -141,7 +143,7 @@ export function Fatura({ d }) {
 
       ${base.faturas.length > 0 && html`<section class="card">
         <h2>Faturas</h2>
-        <div class="chips">${base.faturas.map((f) => html`<button class=${'chip' + (f.id === selId ? ' on' : '')} onClick=${() => setSelId(f.id)}>Venc. ${fmtData(f.vencimento)}</button>`)}</div>
+        <div class="chips">${base.faturas.map((f) => html`<button class=${'chip' + (f.id === selId ? ' on' : '')} onClick=${() => setSelId(f.id)}>${mesDe(refISO(f.vencimento))} ${anoDe(refISO(f.vencimento))} · venc. ${fmtData(f.vencimento)}</button>`)}</div>
       </section>`}
 
       ${atual && faturaSel && html`<${Analise} atual=${atual} anterior=${anterior} atualVenc=${faturaSel.vencimento}
@@ -149,7 +151,7 @@ export function Fatura({ d }) {
       ${!base.faturas.length && html`<section class="card"><span class="muted">Importe a primeira fatura para ver a análise.</span></section>`}
       ${base.faturas.length > 0 && faturaSel && html`<section class="card" style="align-items:flex-start">
         <span class="muted">Apagar esta fatura remove os lançamentos dela da análise.</span>
-        <${BotaoExcluir} texto="Apagar esta fatura" confirmar=${`Apagar a fatura de ${fmtData(faturaSel.vencimento)}?`}
+        <${BotaoExcluir} texto="Apagar esta fatura" confirmar=${`Apagar a fatura de ${mesDe(refISO(faturaSel.vencimento))} (venc. ${fmtData(faturaSel.vencimento)})?`}
           onExcluir=${async () => { await sb.from('faturas_importadas').delete().eq('id', faturaSel.id); setSelId(null); await carregarBase(); }} />
       </section>`}
 
@@ -175,7 +177,7 @@ function Importar({ casaId, senhaSalva, onImportou }) {
     setStatus(null);
     try {
       const r = await importarFatura({ casaId, arquivo, senha: senhaSalva || senha, vencimento: vencManual || venc });
-      setStatus({ ok: true, texto: `Fatura de ${fmtData(r.vencimento)} importada: ${r.lancamentos} lançamentos.` });
+      setStatus({ ok: true, texto: `Fatura de ${mesDe(refISO(r.vencimento))} (venc. ${fmtData(r.vencimento)}) importada: ${r.lancamentos} lançamentos.` });
       setArquivo(null);
       setSenha('');
       setVencManual('');
@@ -195,6 +197,7 @@ function Importar({ casaId, senhaSalva, onImportou }) {
       <input class="entrada" type="password" autocomplete="off" value=${senha} onInput=${(e) => setSenha(e.target.value)} /></label>`}
     ${arquivo && !venc && html`<label class="rotulo">Vencimento da fatura
       <input class="entrada" type="date" value=${vencManual} onInput=${(e) => setVencManual(e.target.value)} /></label>`}
+    ${arquivo && (vencManual || venc) && html`<span class="muted">Compras de ${mesDe(refISO(vencManual || venc))} ${anoDe(refISO(vencManual || venc))}, vencimento ${fmtData(vencManual || venc)}.</span>`}
     ${status && html`<span class="muted" style=${{ color: status.ok ? 'var(--verde)' : 'var(--vermelho)' }}>${status.texto}</span>`}
     <button class="btn" disabled=${!pronto} onClick=${enviar}>${ocupado ? 'Importando…' : 'Importar'}</button>
   </section>`;
@@ -224,7 +227,7 @@ function Analise({ atual, anterior, atualVenc, antVenc, limite, casaId, categori
   const totalFatura = arred(atual.total + atual.parceladosTotal);
   const totalAnt = anterior ? arred(anterior.total + anterior.parceladosTotal) : null;
   const delta = totalAnt !== null ? arred(totalFatura - totalAnt) : null;
-  const nomeAnt = antVenc ? mesDe(antVenc) : null;
+  const nomeAnt = antVenc ? mesDe(refISO(antVenc)) : null;
   const datas = [...atual.incluidos, ...atual.parcelados].map((l) => l.data).sort();
   const periodo = datas.length ? `${fmtDia(datas[0])} a ${fmtData(datas[datas.length - 1])}` : '—';
   // combustível já tem card próprio: o top 5 mostra o que não estava planejado
@@ -240,7 +243,7 @@ function Analise({ atual, anterior, atualVenc, antVenc, limite, casaId, categori
   return html`
     <div style="grid-column:1/-1;display:flex;flex-direction:column;gap:14px">
       <div>
-        <h2 style="margin:0;font-size:20px;font-weight:600">Análise da fatura — ${mesDe(atualVenc)} ${anoDe(atualVenc)}</h2>
+        <h2 style="margin:0;font-size:20px;font-weight:600">Análise da fatura — ${mesDe(refISO(atualVenc))} ${anoDe(refISO(atualVenc))}</h2>
         <span class="muted">Período: ${periodo} · Todos os cartões · Exclui pagamento da fatura anterior</span>
       </div>
 
@@ -299,7 +302,7 @@ function Analise({ atual, anterior, atualVenc, antVenc, limite, casaId, categori
         })}</div>
       </section>
 
-      <${Secao} t=${anterior ? `comparativo: ${mesDe(atualVenc)} vs ${nomeAnt}` : 'comparativo do mês'} />
+      <${Secao} t=${anterior ? `comparativo: ${mesDe(refISO(atualVenc))} vs ${nomeAnt}` : 'comparativo do mês'} />
       <section class="card">
         <div class="mini">
           ${acomp.map((a) => html`<div>
