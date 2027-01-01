@@ -7,10 +7,11 @@ import { Orcamento } from './telas/orcamento.js';
 import { Cartao } from './telas/cartao.js';
 import { Receber } from './telas/receber.js';
 import { Analise } from './telas/analise.js';
+import { Fatura } from './telas/fatura.js';
 
 const ABAS = [
   ['inicio', 'Início', Icone.inicio], ['orcamento', 'Orçamento', Icone.orcamento], ['cartao', 'Cartão', Icone.cartao],
-  ['receber', 'Receber', Icone.receber], ['analise', 'Análise', Icone.analise]
+  ['receber', 'Receber', Icone.receber], ['analise', 'Análise', Icone.analise], ['fatura', 'Fatura', Icone.fatura]
 ];
 const urlDoApp = () => location.origin + location.pathname;
 
@@ -97,7 +98,7 @@ function Principal() {
   if (!d.pronto) return html`<div class="carregando">Carregando seus dados…</div>`;
 
   const base = aba.split('/')[0];
-  const Tela = { inicio: Inicio, orcamento: Orcamento, cartao: Cartao, receber: Receber, analise: Analise }[base] || Inicio;
+  const Tela = { inicio: Inicio, orcamento: Orcamento, cartao: Cartao, receber: Receber, analise: Analise, fatura: Fatura }[base] || Inicio;
   return html`<div class="app">
     <nav class="menu" aria-label="Abas">
       <span class="marca">Finanças</span>
