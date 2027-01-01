@@ -94,6 +94,14 @@ export function vencimentoDoNome(nome) {
   return null;
 }
 
+// Mês das compras da fatura: é o mês anterior ao vencimento (a fatura que vence em janeiro traz as compras de dezembro).
+// Devolve "AAAA-MM".
+export function mesDeReferencia(vencimento) {
+  const [a, m] = String(vencimento).slice(0, 10).split('-').map(Number);
+  const d = new Date(Date.UTC(a, m - 2, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 // ---------- grupo de cada lançamento ----------
 // Nome do estabelecimento sem a parte que o banco põe antes do "*" (EC *SHELLBOX → SHELLBOX)
 export function nomeEstabelecimento(descricao) {
