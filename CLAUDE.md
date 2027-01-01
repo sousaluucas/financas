@@ -40,6 +40,7 @@ Início · Orçamento · Cartão (sub-abas: Cartão fixo [padrão] e Fatura) · 
 - Pagamento da fatura anterior fica fora de tudo. "Total da fatura" = o que o banco cobra, com os parcelados do mês (deve bater com o total impresso na fatura). Top 5, grupos, comparativo e "todas as categorias" são só da análise, sem parcelados (parcela diferente de "Única"). Não há gráficos na análise. Estorno cancela a compra ou tarifa de mesmo valor no mesmo cartão.
 - Combustível só vira ofensor acima do limite (R$ 400, editável). Top 5 grupos não mostra Combustível (tem card próprio); o objetivo do top 5 é ver o gasto fora do planejado. Grupo: trecho do nome do estabelecimento (regra editável); sem regra, o grupo é o próprio nome do estabelecimento.
 - Aprendizado: trocar a categoria de um lançamento na análise grava uma regra em `fatura_regras` (trecho = nome do estabelecimento sem prefixo do processador nem código do fim, função `chaveDaRegra`). A regra vale nesta fatura e nas próximas, porque os grupos são calculados ao abrir a tela.
+- Nome da categoria: grafias diferentes da mesma categoria ("restaurante" e "Restaurantes") viram uma só, com o nome da lista inicial (`nomeDeGrupo`; a chave ignora maiúscula, acento e plural). Ao abrir a tela, regras com grafia antiga são corrigidas no banco.
 - Mês da fatura = mês do vencimento (o que está no nome do arquivo).
 
 ## Privacidade

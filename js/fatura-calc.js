@@ -26,6 +26,21 @@ export const REGRAS_INICIAIS = [
   ['NFS', 'NFS'], ['NATURA', 'Natura'], ['ADIDAS', 'Vestuário'], ['CONSTANCE', 'Vestuário'],
 ];
 
+// "restaurante" e "Restaurantes" são a mesma categoria. A chave ignora maiúsculas, acento, espaços e o "s" do plural.
+const chaveGrupo = (nome) => {
+  const s = String(nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  return s.length >= 4 && s.endsWith('s') ? s.slice(0, -1) : s;
+};
+// Nomes certos: os da lista inicial e os do acompanhamento
+const CANONICOS = new Map([...REGRAS_INICIAIS.map(([, g]) => g), ...GRUPOS_ACOMPANHADOS].map((g) => [chaveGrupo(g), g]));
+
+// Nome certo de uma categoria digitada ou salva: o da lista inicial, senão o que já existe, senão o próprio texto
+export function nomeDeGrupo(texto, existentes = []) {
+  const t = String(texto ?? '').trim();
+  const k = chaveGrupo(t);
+  return CANONICOS.get(k) || existentes.find((e) => chaveGrupo(e) === k) || t;
+}
+
 const arred = (x) => Math.round((Number(x) || 0) * 100) / 100;
 const somar = (arr) => arred(arr.reduce((s, x) => s + x, 0));
 const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -154,9 +169,19 @@ export function classificar(lancamentos, opcoes = {}) {
   const ativos = restante.filter((l) => !usados.has(l));
 
   const parcelados = ativos.filter(ehParcelado);
-  const incluidos = ativos
+  // grafias diferentes da mesma categoria viram uma só, com o nome certo (ver nomeDeGrupo)
+  const brutos = ativos
     .filter((l) => !ehParcelado(l))
     .map((l) => ({ ...l, grupo: grupoDe(l.descricao, regras) }));
+  const porChave = new Map();
+  brutos.forEach((l) => {
+    const k = chaveGrupo(l.grupo);
+    const cont = porChave.get(k) || new Map();
+    cont.set(l.grupo, (cont.get(l.grupo) || 0) + 1);
+    porChave.set(k, cont);
+  });
+  const nomeFinal = (k) => CANONICOS.get(k) || [...porChave.get(k).entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const incluidos = brutos.map((l) => ({ ...l, grupo: nomeFinal(chaveGrupo(l.grupo)) }));
 
   const total = somar(incluidos.map((l) => l.valor));
   const grupos = agrupar(incluidos, total);

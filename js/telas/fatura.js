@@ -1,6 +1,6 @@
 import { html, useState, useEffect, brl, num, Tag, sb, CORES, NOMES_MES } from '../lib.js';
 import { BotaoExcluir } from '../componentes.js';
-import { classificar, acompanhar, lerCsv, paraLancamentos, vencimentoDoNome, REGRAS_INICIAIS, chaveDaRegra } from '../fatura-calc.js';
+import { classificar, acompanhar, lerCsv, paraLancamentos, vencimentoDoNome, REGRAS_INICIAIS, chaveDaRegra, nomeDeGrupo } from '../fatura-calc.js';
 
 // ---------- dados ----------
 const paraApp = (l) => ({ ...l, valor: Number(l.valor) });
@@ -80,6 +80,13 @@ export function Fatura({ d }) {
         regras = (await sb.from('fatura_regras').select('*').eq('casa_id', casaId).order('padrao')).data;
         config = (await sb.from('fatura_config').select('*').eq('casa_id', casaId).maybeSingle()).data;
       }
+      // grafias antigas da mesma categoria (ex.: "restaurante") passam a ser o nome certo, e a regra é corrigida no banco
+      const nomes = regras.map((r) => r.grupo);
+      const corrigir = regras.filter((r) => nomeDeGrupo(r.grupo, nomes) !== r.grupo);
+      if (corrigir.length) {
+        await Promise.allSettled(corrigir.map((r) => sb.from('fatura_regras').update({ grupo: nomeDeGrupo(r.grupo, nomes) }).eq('id', r.id)));
+        regras = regras.map((r) => ({ ...r, grupo: nomeDeGrupo(r.grupo, nomes) }));
+      }
       setBase({ faturas: f.data, regras, config });
     } catch (e) {
       console.error(e);
@@ -123,7 +130,8 @@ export function Fatura({ d }) {
   const faturaSel = base.faturas.find((f) => f.id === selId);
   const faturaAnt = base.faturas[base.faturas.findIndex((f) => f.id === selId) + 1];
   // sugestões para trocar a categoria: as que já existem nas regras e nesta fatura
-  const categorias = [...new Set([...base.regras.map((r) => r.grupo), ...(atual ? atual.grupos.map((g) => g.nome) : [])])]
+  const nomesCategorias = [...base.regras.map((r) => r.grupo), ...(atual ? atual.grupos.map((g) => g.nome) : [])];
+  const categorias = [...new Set(nomesCategorias.map((n) => nomeDeGrupo(n, nomesCategorias)))]
     .sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
   return html`
@@ -196,7 +204,6 @@ function Importar({ casaId, senhaSalva, onImportou }) {
 const VERMELHO = { bg: CORES[0][1], fg: CORES[0][2] };
 const mesDe = (iso) => NOMES_MES[Number(String(iso).slice(5, 7)) - 1];
 const anoDe = (iso) => String(iso).slice(0, 4);
-const semAcento = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 const Secao = ({ t }) => html`<div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--suave);margin:10px 0 -2px">${t}</div>`;
 
@@ -334,8 +341,8 @@ function Categorias({ casaId, grupos, categorias, corDe, onMudou }) {
   const trocar = async (l, digitado) => {
     const texto = digitado.trim();
     if (!texto) return;
-    // se já existe uma categoria com o mesmo nome (sem diferença de maiúsculas ou acento), usa a existente
-    const grupo = categorias.find((c) => semAcento(c) === semAcento(texto)) || texto;
+    // nome certo da categoria, ou o que a casa já usa (sem diferença de maiúscula, acento ou plural)
+    const grupo = nomeDeGrupo(texto, categorias);
     if (grupo === l.grupo) return;
     const { error } = await sb.from('fatura_regras').upsert(
       { casa_id: casaId, padrao: chaveDaRegra(l.descricao), grupo }, { onConflict: 'casa_id,padrao' });
@@ -415,7 +422,7 @@ function Regras({ casaId, regras, onMudou }) {
   const adicionar = async () => {
     if (!padrao.trim() || !grupo.trim()) return;
     const { error } = await sb.from('fatura_regras').upsert(
-      { casa_id: casaId, padrao: padrao.trim().toUpperCase(), grupo: grupo.trim() }, { onConflict: 'casa_id,padrao' });
+      { casa_id: casaId, padrao: padrao.trim().toUpperCase(), grupo: nomeDeGrupo(grupo, regras.map((r) => r.grupo)) }, { onConflict: 'casa_id,padrao' });
     if (error) return;
     setPadrao('');
     setGrupo('');
