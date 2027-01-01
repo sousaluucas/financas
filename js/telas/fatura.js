@@ -317,7 +317,7 @@ function Analise({ atual, anterior, atualVenc, antVenc, limite }) {
       <section class="card">
         <div class="lista">${atual.top5Lancamentos.map((l, i) => html`<div class="item">
           <div class="info" style="cursor:default">
-            <span class="desc">#${i + 1} · ${l.descricao} ${i === 0 && html`<${Tag} t="maior ofensor" bg=${VERMELHO.bg} fg=${VERMELHO.fg} />`}</span>
+            <span class="desc">#${i + 1} · ${l.descricao} <${Tag} t=${l.grupo} bg=${estiloDe(l.grupo).bg} fg=${estiloDe(l.grupo).fg} /> ${i === 0 && html`<${Tag} t="maior ofensor" bg=${VERMELHO.bg} fg=${VERMELHO.fg} />`}</span>
             <span class="muted">${fmtDia(l.data)} · cartão ${l.final}</span>
           </div>
           <span class="valor">${brl(l.valor)}</span></div>`)}</div>
