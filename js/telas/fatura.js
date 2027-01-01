@@ -264,6 +264,8 @@ function Analise({ atual, anterior, atualVenc, antVenc, limite }) {
   const datas = [...atual.incluidos, ...atual.parcelados].map((l) => l.data).sort();
   const periodo = datas.length ? `${fmtDia(datas[0])} a ${fmtData(datas[datas.length - 1])}` : '—';
   const positivos = atual.incluidos.filter((l) => l.valor > 0).sort((a, b) => b.valor - a.valor);
+  // combustível já tem card próprio: o top 5 mostra o que não estava planejado
+  const top5Grupos = atual.grupos.filter((g) => g.nome !== 'Combustível').slice(0, 5);
   const maior = atual.top5Lancamentos[0];
   const ofensorNome = atual.ofensor ? atual.ofensor.nome : null;
   const legenda = [...topNomes, ...(atual.grupos.length > 8 ? ['Outros'] : [])];
@@ -321,14 +323,13 @@ function Analise({ atual, anterior, atualVenc, antVenc, limite }) {
           <span class="valor">${brl(l.valor)}</span></div>`)}</div>
       </section>
 
-      <${Secao} t="top 5 grupos agrupados (excl. parcelados)" />
+      <${Secao} t="top 5 grupos, sem combustível (excl. parcelados)" />
       <section class="card">
-        <div class="lista">${atual.top5Grupos.map((g, i) => {
+        <div class="lista">${top5Grupos.map((g, i) => {
           const ofensor = g.nome === ofensorNome;
-          const acima = g.nome === 'Combustível' && atual.combustivel.excesso > 0;
           return html`<div class="item" style="flex-direction:column;align-items:stretch;gap:6px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <span class="desc">#${i + 1} · ${g.nome} ${ofensor && html`<${Tag} t="maior ofensor" bg=${VERMELHO.bg} fg=${VERMELHO.fg} />`} ${acima && html`<${Tag} t=${'acima do limite ' + brl(limite)} bg=${VERMELHO.bg} fg=${VERMELHO.fg} />`}</span>
+              <span class="desc">#${i + 1} · ${g.nome} ${ofensor && html`<${Tag} t="maior ofensor" bg=${VERMELHO.bg} fg=${VERMELHO.fg} />`}</span>
               <span class="valor">${brl(g.total)}</span>
             </div>
             <span class="muted" style="border-left:2px solid var(--borda);padding-left:10px;line-height:1.9">${itensTexto(g)}</span>

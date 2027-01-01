@@ -38,7 +38,7 @@ Início · Orçamento · Cartão (sub-abas: Cartão fixo [padrão] e Fatura) · 
 - Zip: aberto no navegador com zip.js (carregado só na hora de importar). Senha salva fica em `fatura_config`, lida só pelo login da casa; nunca no código.
 - Todos os cartões da fatura entram em todos os cálculos (total, grupos, parcelados, combustível, comparativo). Não há filtro por titular.
 - Pagamento da fatura anterior fica fora de tudo. "Total da fatura" = o que o banco cobra, com os parcelados do mês (deve bater com o total impresso na fatura). Top 5, grupos, comparativo e gráficos são só da análise, sem parcelados (parcela diferente de "Única"). Estorno cancela a compra ou tarifa de mesmo valor no mesmo cartão.
-- Combustível só vira ofensor acima do limite (R$ 400, editável). Grupo: trecho do nome do estabelecimento (regra editável); sem regra, o grupo é o próprio nome do estabelecimento.
+- Combustível só vira ofensor acima do limite (R$ 400, editável). Top 5 grupos não mostra Combustível (tem card próprio); o objetivo do top 5 é ver o gasto fora do planejado. Grupo: trecho do nome do estabelecimento (regra editável); sem regra, o grupo é o próprio nome do estabelecimento.
 - Mês da fatura = mês do vencimento (o que está no nome do arquivo).
 
 ## Privacidade
