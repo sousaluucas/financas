@@ -328,6 +328,8 @@ function Analise({ atual, anterior, atualVenc, antVenc, limite, casaId, categori
 // grava uma regra para o estabelecimento: ela vale nesta fatura e nas próximas (ver "Grupos por estabelecimento").
 function Categorias({ casaId, grupos, categorias, corDe, onMudou }) {
   const [erro, setErro] = useState(null);
+  const [abertas, setAbertas] = useState({}); // nomes das categorias abertas; as demais começam recolhidas
+  const alternar = (nome) => setAbertas((a) => ({ ...a, [nome]: !a[nome] }));
 
   const trocar = async (l, digitado) => {
     const texto = digitado.trim();
@@ -339,29 +341,37 @@ function Categorias({ casaId, grupos, categorias, corDe, onMudou }) {
       { casa_id: casaId, padrao: chaveDaRegra(l.descricao), grupo }, { onConflict: 'casa_id,padrao' });
     if (error) { setErro('Não consegui salvar a categoria: ' + error.message); return; }
     setErro(null);
+    // abre a categoria de destino, para o lançamento não sumir da tela
+    setAbertas((a) => ({ ...a, [grupo]: true }));
     await onMudou();
   };
 
   return html`<section class="card">
     <datalist id="categorias-fatura">${categorias.map((c) => html`<option value=${c}></option>`)}</datalist>
-    <span class="muted">Troque a categoria no campo ao lado do valor. A mudança vale para todos os lançamentos do mesmo estabelecimento, nesta fatura e nas próximas.</span>
+    <span class="muted">Toque numa categoria para ver os lançamentos. Troque a categoria no campo ao lado do valor: a mudança vale para todos os lançamentos do mesmo estabelecimento, nesta fatura e nas próximas.</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn claro" style="padding:6px 10px" onClick=${() => setAbertas(Object.fromEntries(grupos.map((g) => [g.nome, true])))}>Expandir todas</button>
+      <button class="btn sec" style="padding:6px 10px" onClick=${() => setAbertas({})}>Recolher todas</button>
+    </div>
     ${erro && html`<span style="font-size:12px;color:var(--vermelho)">${erro}</span>`}
     ${grupos.map((g) => {
       const cor = corDe(g.nome);
-      return html`<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><${Tag} t=${g.nome} bg=${cor.bg} fg=${cor.fg} />
+      const aberta = !!abertas[g.nome];
+      return html`<div style="display:flex;flex-direction:column;gap:4px">
+        <button onClick=${() => alternar(g.nome)} aria-expanded=${aberta ? 'true' : 'false'}
+          style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:none;border:none;padding:10px 0;cursor:pointer;font:inherit;color:inherit;text-align:left;width:100%;border-top:1px solid var(--borda)">
+          <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span aria-hidden="true" style="color:var(--suave);font-size:12px;width:12px">${aberta ? '▾' : '▸'}</span><${Tag} t=${g.nome} bg=${cor.bg} fg=${cor.fg} />
             <span class="muted">${g.itens.length} ${g.itens.length === 1 ? 'lançamento' : 'lançamentos'} · ${Math.round(g.pct * 100)}% da fatura</span></span>
           <span class="valor">${brl(g.total)}</span>
-        </div>
-        <div class="lista">${g.itens.map((l) => html`<div class="item" style="flex-wrap:wrap">
+        </button>
+        ${aberta && html`<div class="lista">${g.itens.map((l) => html`<div class="item" style="flex-wrap:wrap">
           <div class="info" style="cursor:default;flex:1 1 220px"><span class="desc">${l.descricao}</span>
             <span class="muted">${fmtDia(l.data)} · cartão ${l.final}</span></div>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto">
             <input class="entrada" style="width:180px;padding:6px 8px" list="categorias-fatura" value=${l.grupo}
               aria-label=${'Categoria de ' + l.descricao} onChange=${(e) => trocar(l, e.target.value)} />
             <span class="valor">${brl(l.valor)}</span></div>
-        </div>`)}</div>
+        </div>`)}</div>`}
       </div>`;
     })}
   </section>`;
