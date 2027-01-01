@@ -1,4 +1,4 @@
-import { html, useState, useEffect, brl, num, Tag, sb } from '../lib.js';
+import { html, useState, useEffect, brl, num, Tag, sb, CORES, NOMES_MES } from '../lib.js';
 import { BotaoExcluir } from '../componentes.js';
 import { classificar, acompanhar, lerCsv, paraLancamentos, vencimentoDoNome, REGRAS_INICIAIS } from '../fatura-calc.js';
 
@@ -121,6 +121,7 @@ export function Fatura({ d }) {
   const atual = lancs && lancs.length ? classificar(lancs, opcoes) : null;
   const anterior = anteriores && anteriores.length ? classificar(anteriores, opcoes) : null;
   const faturaSel = base.faturas.find((f) => f.id === selId);
+  const faturaAnt = base.faturas[base.faturas.findIndex((f) => f.id === selId) + 1];
 
   return html`
     <div class="topo"><div><h1>Fatura</h1><span class="sub">Análise da fatura do cartão</span></div></div>
@@ -132,8 +133,8 @@ export function Fatura({ d }) {
         <div class="chips">${base.faturas.map((f) => html`<button class=${'chip' + (f.id === selId ? ' on' : '')} onClick=${() => setSelId(f.id)}>Venc. ${fmtData(f.vencimento)}</button>`)}</div>
       </section>`}
 
-      ${atual && faturaSel && html`<${Analise} atual=${atual} anterior=${anterior} vencimento=${faturaSel.vencimento}
-        limite=${limite} />`}
+      ${atual && faturaSel && html`<${Analise} atual=${atual} anterior=${anterior} atualVenc=${faturaSel.vencimento}
+        antVenc=${faturaAnt ? faturaAnt.vencimento : null} limite=${limite} />`}
       ${!base.faturas.length && html`<section class="card"><span class="muted">Importe a primeira fatura para ver a análise.</span></section>`}
       ${base.faturas.length > 0 && faturaSel && html`<section class="card" style="align-items:flex-start">
         <span class="muted">Apagar esta fatura remove os lançamentos dela da análise.</span>
@@ -188,78 +189,186 @@ function Importar({ casaId, senhaSalva, onImportou }) {
   </section>`;
 }
 
-// ---------- análise ----------
-function Analise({ atual, anterior, vencimento, limite }) {
-  const [grupoAberto, setGrupoAberto] = useState(null);
+// ---------- análise (mesma disposição do relatório original, nas cores do app) ----------
+const CINZA = '#9AA1AC';
+const VERMELHO = { bg: CORES[0][1], fg: CORES[0][2] };
+const brlInt = (v) => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
+const mesDe = (iso) => NOMES_MES[Number(String(iso).slice(5, 7)) - 1];
+const anoDe = (iso) => String(iso).slice(0, 4);
+
+const Secao = ({ t }) => html`<div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--suave);margin:10px 0 -2px">${t}</div>`;
+
+// Curva acumulada: lançamentos positivos do maior para o menor
+function Pareto({ itens }) {
+  const W = 640, H = 300, L = 72, R = 16, T = 12, B = 40;
+  if (!itens.length) return html`<span class="muted">Sem lançamentos para mostrar.</span>`;
+  const total = itens.reduce((s, l) => s + l.valor, 0);
+  let acc = 0;
+  const pts = itens.map((l, i) => { acc += l.valor; return { i, l, y: acc }; });
+  const n = itens.length;
+  const X = (i) => L + (n === 1 ? 0.5 : i / (n - 1)) * (W - L - R);
+  const Y = (v) => T + (1 - v / total) * (H - T - B);
+  const graduacoes = [0, 0.25, 0.5, 0.75, 1];
+  return html`<svg viewBox=${`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Curva acumulada dos lançamentos" style="display:block">
+    ${graduacoes.map((f) => html`<g>
+      <line x1=${L} x2=${W - R} y1=${Y(total * f)} y2=${Y(total * f)} stroke="var(--linha)" />
+      <text x=${L - 8} y=${Y(total * f) + 4} text-anchor="end" font-size="11" fill="var(--suave)">${brlInt(total * f)}</text>
+    </g>`)}
+    <path d=${pts.map((p, k) => `${k ? 'L' : 'M'}${X(p.i).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ')} fill="none" stroke="var(--acento)" stroke-width="2" />
+    ${pts.map((p) => html`<circle cx=${X(p.i)} cy=${Y(p.y)} r="3.5" fill="var(--acento)"><title>${p.l.descricao} · ${brl(p.l.valor)} · acumulado ${brl(p.y)}</title></circle>`)}
+    <text x=${(L + W - R) / 2} y=${H - 8} text-anchor="middle" font-size="11" fill="var(--suave)">ordem decrescente de valor</text>
+  </svg>`;
+}
+
+// Dispersão: cada lançamento por data (eixo X) e valor (eixo Y), na cor do grupo
+function Dispersao({ lancs, corDe }) {
+  const W = 640, H = 340, L = 72, R = 12, T = 12, B = 40;
+  if (!lancs.length) return html`<span class="muted">Sem lançamentos para mostrar.</span>`;
+  const datas = [...new Set(lancs.map((l) => l.data))].sort();
+  const vals = lancs.map((l) => l.valor);
+  const min = Math.min(0, ...vals);
+  const max = Math.max(0, ...vals) * 1.05 || 1;
+  const X = (d) => L + (datas.length === 1 ? 0.5 : datas.indexOf(d) / (datas.length - 1)) * (W - L - R);
+  const Y = (v) => T + ((max - v) / (max - min || 1)) * (H - T - B);
+  const passo = Math.ceil(datas.length / 10);
+  const graduacoes = [0, 1, 2, 3, 4].map((j) => min + ((max - min) * j) / 4);
+  return html`<svg viewBox=${`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Lançamentos por data e categoria" style="display:block">
+    ${graduacoes.map((v) => html`<g>
+      <line x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} stroke="var(--linha)" />
+      <text x=${L - 8} y=${Y(v) + 4} text-anchor="end" font-size="11" fill="var(--suave)">${brlInt(v)}</text>
+    </g>`)}
+    <line x1=${L} x2=${W - R} y1=${Y(0)} y2=${Y(0)} stroke="var(--suave)" stroke-dasharray="4 4" stroke-width="1" />
+    ${datas.map((d, j) => (j % passo === 0 ? html`<text x=${X(d)} y=${H - B + 16} text-anchor="middle" font-size="10" fill="var(--suave)">${fmtDia(d)}</text>` : null))}
+    ${lancs.map((l) => html`<circle cx=${X(l.data)} cy=${Y(l.valor)} r="4.5" fill=${corDe(l.grupo)} fill-opacity="0.85"><title>${l.descricao} · ${fmtDia(l.data)} · ${brl(l.valor)}</title></circle>`)}
+  </svg>`;
+}
+
+function Analise({ atual, anterior, atualVenc, antVenc, limite }) {
   const [foraAberto, setForaAberto] = useState(false);
+
+  // cores dos grupos: os 8 maiores ganham uma cor da paleta do app; o resto fica "Outros"
+  const topNomes = atual.grupos.slice(0, 8).map((g) => g.nome);
+  const estiloDe = (nome) => {
+    const i = topNomes.indexOf(nome);
+    if (i < 0) return { bg: '#F1F5F9', fg: '#5B6270', ponto: CINZA };
+    const [, bg, fg] = CORES[i % CORES.length];
+    return { bg, fg, ponto: fg };
+  };
+
   const acomp = acompanhar(atual, anterior);
   const delta = anterior ? arred(atual.total - anterior.total) : null;
-  const ofensor = atual.ofensor;
-  const maxGrupo = Math.max(1, ...atual.top5Grupos.map((g) => g.total));
+  const nomeAnt = antVenc ? mesDe(antVenc) : null;
+  const datas = [...atual.incluidos, ...atual.parcelados].map((l) => l.data).sort();
+  const periodo = datas.length ? `${fmtDia(datas[0])} a ${fmtData(datas[datas.length - 1])}` : '—';
+  const positivos = atual.incluidos.filter((l) => l.valor > 0).sort((a, b) => b.valor - a.valor);
+  const maior = atual.top5Lancamentos[0];
+  const ofensorNome = atual.ofensor ? atual.ofensor.nome : null;
+  const legenda = [...topNomes, ...(atual.grupos.length > 8 ? ['Outros'] : [])];
+  const itensTexto = (g) => {
+    const mostra = g.itens.slice(0, 8).map((i) => `${i.descricao} ${brl(i.valor)}`).join(' · ');
+    const resto = g.itens.length - 8;
+    return resto > 0 ? `${mostra} · e mais ${resto}` : mostra;
+  };
 
   return html`
-    <section class="card">
-      <span class="muted">Fatura de ${fmtData(vencimento)} · todos os cartões</span>
-      <span style="font-size:30px;font-weight:700">${brl(atual.total)}</span>
-      ${delta !== null && html`<span class="muted">${delta > 0 ? '▲ ' : delta < 0 ? '▼ ' : ''}${brl(Math.abs(delta))} ${delta > 0 ? 'a mais' : delta < 0 ? 'a menos' : 'igual'} que a fatura anterior (${brl(anterior.total)})</span>`}
-      <div class="mini">
-        <div><span>Maior ofensor</span><b>${ofensor ? ofensor.nome : '—'}</b><span class="muted">${ofensor ? brl(ofensor.total) + ' · ' + Math.round(ofensor.pct * 100) + '% da fatura' : ''}</span></div>
-        <div style=${atual.combustivel.excesso > 0 ? { background: '#FEF2F2' } : undefined}>
-          <span>Combustível</span><b>${brl(atual.combustivel.total)}</b>
-          <span class="muted">${atual.combustivel.excesso > 0 ? 'passou ' + brl(atual.combustivel.excesso) + ' do limite de ' + brl(limite) : 'dentro do limite de ' + brl(limite)}</span>
-        </div>
-        <div><span>Parcelados (fora)</span><b>${brl(atual.parceladosTotal)}</b><span class="muted">${atual.parcelados.length} parcelas deste mês</span></div>
+    <div style="grid-column:1/-1;display:flex;flex-direction:column;gap:14px">
+      <div>
+        <h2 style="margin:0;font-size:20px;font-weight:600">Análise da fatura — ${mesDe(atualVenc)} ${anoDe(atualVenc)}</h2>
+        <span class="muted">Período: ${periodo} · Todos os cartões · Exclui pagamento da fatura anterior</span>
       </div>
-    </section>
 
-    <section class="card">
-      <h2>Top 5 grupos</h2>
-      <span class="muted">Toque num grupo para ver os lançamentos.</span>
-      <div class="lista">${atual.top5Grupos.map((g) => html`<div style="border-bottom:1px solid var(--linha)">
-        <button onClick=${() => setGrupoAberto(grupoAberto === g.nome ? null : g.nome)} aria-expanded=${grupoAberto === g.nome}
-          style="width:100%;display:flex;flex-direction:column;gap:6px;background:none;border:none;padding:10px 0;cursor:pointer;text-align:left">
-          <span style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-            <span style="display:flex;align-items:center;gap:6px"><${Tag} t=${g.nome} bg="#EEF0FF" fg="#3730A3" /><span class="muted">${Math.round(g.pct * 100)}%</span></span>
-            <span class="valor">${brl(g.total)} <span class="muted">${grupoAberto === g.nome ? '▴' : '▾'}</span></span></span>
-          <span class="barra" style="height:8px"><div style=${{ width: (g.total / maxGrupo) * 100 + '%' }}></div></span>
-        </button>
-        ${grupoAberto === g.nome && html`<div style="display:flex;flex-direction:column;gap:6px;padding:0 0 12px 10px">${g.itens.map((i) =>
-          html`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#3F4652"><span>${fmtDia(i.data)} · ${i.descricao}</span><span>${brl(i.valor)}</span></div>`)}</div>`}
-      </div>`)}</div>
-    </section>
+      <${Secao} t="resumo geral" />
+      <section class="card">
+        <div class="mini">
+          <div>
+            <span>Total da fatura</span>
+            <b style="font-size:22px">${brl(atual.total)}</b>
+            ${delta === null
+              ? html`<span class="muted">Sem fatura anterior para comparar</span>`
+              : html`<span style=${{ fontSize: '12px', color: delta > 0 ? 'var(--vermelho)' : delta < 0 ? 'var(--verde)' : 'var(--suave)' }}>${delta > 0 ? '▲' : delta < 0 ? '▼' : '='} ${brl(Math.abs(delta))} vs ${nomeAnt} (${brl(anterior.total)})</span>`}
+          </div>
+          <div>
+            <span>Maior lançamento</span>
+            <b style="font-size:22px">${maior ? brl(maior.valor) : '—'}</b>
+            <span class="muted">${maior ? maior.descricao : ''}</span>
+          </div>
+          <div>
+            <span>Combustível</span>
+            <b style=${{ fontSize: '22px', color: atual.combustivel.excesso > 0 ? 'var(--vermelho)' : 'var(--tinta)' }}>${brl(atual.combustivel.total)}</b>
+            ${atual.combustivel.excesso > 0
+              ? html`<span style="font-size:12px;color:var(--vermelho)">▲ acima do limite ${brl(limite)}</span>`
+              : html`<span class="muted">dentro do limite de ${brl(limite)}</span>`}
+          </div>
+          <div>
+            <span>Parcelados (fora da análise)</span>
+            <b style="font-size:22px">${brl(atual.parceladosTotal)}</b>
+            <span class="muted">${atual.parcelados.slice(0, 3).map((l) => `${l.descricao} ${l.parcela}`).join(' · ') || 'Nenhum neste mês'}</span>
+          </div>
+        </div>
+      </section>
 
-    <section class="card">
-      <h2>Top 5 lançamentos</h2>
-      <div class="lista">${atual.top5Lancamentos.map((l) => html`<div class="item">
-        <div class="info"><span class="desc">${l.descricao}</span><span class="muted">${fmtDia(l.data)} · ${l.grupo}</span></div>
-        <span class="valor">${brl(l.valor)}</span></div>`)}</div>
-    </section>
+      <${Secao} t="top 5 maiores lançamentos únicos (excl. parcelados)" />
+      <section class="card">
+        <div class="lista">${atual.top5Lancamentos.map((l, i) => html`<div class="item">
+          <div class="info" style="cursor:default">
+            <span class="desc">#${i + 1} · ${l.descricao} ${i === 0 && html`<${Tag} t="maior ofensor" bg=${VERMELHO.bg} fg=${VERMELHO.fg} />`}</span>
+            <span class="muted">${fmtDia(l.data)} · cartão ${l.final}</span>
+          </div>
+          <span class="valor">${brl(l.valor)}</span></div>`)}</div>
+      </section>
 
-    <section class="card">
-      <h2>Acompanhamento</h2>
-      <span class="muted">${anterior ? 'Comparado com a fatura anterior.' : 'Importe a fatura anterior para ver a variação.'}</span>
-      <div class="lista">${acomp.map((a) => html`<div class="item" style="padding:8px 0">
-        <div class="info"><span class="desc">${a.nome}</span>
-          ${a.nome === 'Combustível' && a.valor > limite && html`<span class="muted" style="color:var(--vermelho)">acima do limite</span>`}</div>
-        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
-          <span class="valor">${brl(a.valor)}</span>
-          ${a.anterior !== null && html`<span class="muted">${a.delta > 0 ? '▲' : a.delta < 0 ? '▼' : '='} ${brl(Math.abs(a.delta))} · antes ${brl(a.anterior)}</span>`}
-        </div></div>`)}</div>
-    </section>
+      <${Secao} t="top 5 grupos agrupados (excl. parcelados)" />
+      <section class="card">
+        <div class="lista">${atual.top5Grupos.map((g, i) => {
+          const ofensor = g.nome === ofensorNome;
+          const acima = g.nome === 'Combustível' && atual.combustivel.excesso > 0;
+          return html`<div class="item" style="flex-direction:column;align-items:stretch;gap:6px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="desc">#${i + 1} · ${g.nome} ${ofensor && html`<${Tag} t="maior ofensor" bg=${VERMELHO.bg} fg=${VERMELHO.fg} />`} ${acima && html`<${Tag} t=${'acima do limite ' + brl(limite)} bg=${VERMELHO.bg} fg=${VERMELHO.fg} />`}</span>
+              <span class="valor">${brl(g.total)}</span>
+            </div>
+            <span class="muted" style="border-left:2px solid var(--borda);padding-left:10px;line-height:1.9">${itensTexto(g)}</span>
+          </div>`;
+        })}</div>
+      </section>
 
-    <section class="card">
-      <div class="linha-titulo"><h2>Fora da análise</h2>
-        <button class="btn claro" style="padding:8px 12px" onClick=${() => setForaAberto(!foraAberto)}>${foraAberto ? 'Ocultar' : 'Ver'}</button></div>
-      <span class="muted">Parcelados, estornos e pagamento da fatura anterior não entram nos totais.</span>
-      ${foraAberto && html`<div class="lista">
-        ${atual.parcelados.map((l) => html`<div class="item"><div class="info"><span class="desc">${l.descricao}</span>
-          <span class="muted">${fmtDia(l.data)} · parcela ${l.parcela} · cartão ${l.final}</span></div><span class="valor">${brl(l.valor)}</span></div>`)}
-        ${atual.pares.map((p) => html`<div class="item"><div class="info"><span class="desc">${p.compra.descricao}</span>
-          <span class="muted">estornado em ${fmtDia(p.estorno.data)}</span></div><span class="valor">${brl(p.compra.valor)}</span></div>`)}
-        ${atual.pagamentos.map((p) => html`<div class="item"><div class="info"><span class="desc">Pagamento da fatura anterior</span>
-          <span class="muted">${fmtDia(p.data)}</span></div><span class="valor">${brl(p.valor)}</span></div>`)}
-      </div>`}
-    </section>`;
+      <${Secao} t=${anterior ? `comparativo: ${mesDe(atualVenc)} vs ${nomeAnt}` : 'comparativo do mês'} />
+      <section class="card">
+        <div class="mini">
+          ${acomp.map((a) => html`<div>
+            <span>${a.nome}</span>
+            <b style="font-size:18px">${brl(a.valor)}</b>
+            ${a.anterior === null
+              ? html`<span class="muted">sem fatura anterior</span>`
+              : html`<span style=${{ fontSize: '12px', color: a.delta > 0 ? 'var(--vermelho)' : a.delta < 0 ? 'var(--verde)' : 'var(--suave)' }}>${a.delta > 0 ? '▲' : a.delta < 0 ? '▼' : '='} ${brl(Math.abs(a.delta))} vs ${nomeAnt} (${brl(a.anterior)})</span>`}
+          </div>`)}
+        </div>
+      </section>
+
+      <${Secao} t="gráfico 1 — curva acumulada (pareto)" />
+      <section class="card"><${Pareto} itens=${positivos} /></section>
+
+      <${Secao} t="gráfico 2 — lançamentos por data e categoria" />
+      <section class="card">
+        <div style="display:flex;flex-wrap:wrap;gap:8px 14px">${legenda.map((nome) => html`<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--suave)">
+          <span style=${{ width: '10px', height: '10px', borderRadius: '3px', display: 'inline-block', background: estiloDe(nome).ponto }}></span>${nome}</span>`)}</div>
+        <${Dispersao} lancs=${atual.incluidos} corDe=${(nome) => estiloDe(nome).ponto} />
+      </section>
+
+      <section class="card">
+        <div class="linha-titulo"><h2>Fora da análise</h2>
+          <button class="btn claro" style="padding:8px 12px" onClick=${() => setForaAberto(!foraAberto)}>${foraAberto ? 'Ocultar' : 'Ver'}</button></div>
+        <span class="muted">Parcelados, estornos e pagamento da fatura anterior não entram nos totais.</span>
+        ${foraAberto && html`<div class="lista">
+          ${atual.parcelados.map((l) => html`<div class="item"><div class="info"><span class="desc">${l.descricao}</span>
+            <span class="muted">${fmtDia(l.data)} · parcela ${l.parcela} · cartão ${l.final}</span></div><span class="valor">${brl(l.valor)}</span></div>`)}
+          ${atual.pares.map((p) => html`<div class="item"><div class="info"><span class="desc">${p.compra.descricao}</span>
+            <span class="muted">estornado em ${fmtDia(p.estorno.data)}</span></div><span class="valor">${brl(p.compra.valor)}</span></div>`)}
+          ${atual.pagamentos.map((p) => html`<div class="item"><div class="info"><span class="desc">Pagamento da fatura anterior</span>
+            <span class="muted">${fmtDia(p.data)}</span></div><span class="valor">${brl(p.valor)}</span></div>`)}
+        </div>`}
+      </section>
+    </div>`;
 }
 
 // ---------- configuração ----------
