@@ -256,7 +256,10 @@ function Analise({ atual, anterior, atualVenc, antVenc, limite }) {
   };
 
   const acomp = acompanhar(atual, anterior);
-  const delta = anterior ? arred(atual.total - anterior.total) : null;
+  // o total da fatura é o que o banco cobra: inclui os parcelados do mês (a análise é que os deixa de fora)
+  const totalFatura = arred(atual.total + atual.parceladosTotal);
+  const totalAnt = anterior ? arred(anterior.total + anterior.parceladosTotal) : null;
+  const delta = totalAnt !== null ? arred(totalFatura - totalAnt) : null;
   const nomeAnt = antVenc ? mesDe(antVenc) : null;
   const datas = [...atual.incluidos, ...atual.parcelados].map((l) => l.data).sort();
   const periodo = datas.length ? `${fmtDia(datas[0])} a ${fmtData(datas[datas.length - 1])}` : '—';
@@ -282,10 +285,11 @@ function Analise({ atual, anterior, atualVenc, antVenc, limite }) {
         <div class="mini">
           <div>
             <span>Total da fatura</span>
-            <b style="font-size:22px">${brl(atual.total)}</b>
+            <b style="font-size:22px">${brl(totalFatura)}</b>
+            <span class="muted">Sem parcelados: ${brl(atual.total)}</span>
             ${delta === null
               ? html`<span class="muted">Sem fatura anterior para comparar</span>`
-              : html`<span style=${{ fontSize: '12px', color: delta > 0 ? 'var(--vermelho)' : delta < 0 ? 'var(--verde)' : 'var(--suave)' }}>${delta > 0 ? '▲' : delta < 0 ? '▼' : '='} ${brl(Math.abs(delta))} vs ${nomeAnt} (${brl(anterior.total)})</span>`}
+              : html`<span style=${{ fontSize: '12px', color: delta > 0 ? 'var(--vermelho)' : delta < 0 ? 'var(--verde)' : 'var(--suave)' }}>${delta > 0 ? '▲' : delta < 0 ? '▼' : '='} ${brl(Math.abs(delta))} vs ${nomeAnt} (${brl(totalAnt)})</span>`}
           </div>
           <div>
             <span>Maior lançamento</span>
@@ -358,7 +362,7 @@ function Analise({ atual, anterior, atualVenc, antVenc, limite }) {
       <section class="card">
         <div class="linha-titulo"><h2>Fora da análise</h2>
           <button class="btn claro" style="padding:8px 12px" onClick=${() => setForaAberto(!foraAberto)}>${foraAberto ? 'Ocultar' : 'Ver'}</button></div>
-        <span class="muted">Parcelados, estornos e pagamento da fatura anterior não entram nos totais.</span>
+        <span class="muted">Parcelados e estornos ficam fora da análise. O total da fatura inclui os parcelados do mês; o pagamento da fatura anterior não entra.</span>
         ${foraAberto && html`<div class="lista">
           ${atual.parcelados.map((l) => html`<div class="item"><div class="info"><span class="desc">${l.descricao}</span>
             <span class="muted">${fmtDia(l.data)} · parcela ${l.parcela} · cartão ${l.final}</span></div><span class="valor">${brl(l.valor)}</span></div>`)}

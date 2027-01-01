@@ -37,7 +37,7 @@ Início · Orçamento · Cartão (sub-abas: Cartão fixo [padrão] e Fatura) · 
 - Código: `js/fatura-calc.js` (funções puras: leitura do CSV, grupos, totais) e `js/telas/fatura.js` (tela). Tabelas: `faturas_importadas`, `fatura_lancamentos`, `fatura_regras`, `fatura_config` (`supabase/010_fatura.sql`).
 - Zip: aberto no navegador com zip.js (carregado só na hora de importar). Senha salva fica em `fatura_config`, lida só pelo login da casa; nunca no código.
 - Todos os cartões da fatura entram em todos os cálculos (total, grupos, parcelados, combustível, comparativo). Não há filtro por titular.
-- Pagamento da fatura anterior fica fora. Parcelado (parcela diferente de "Única") fica fora. Estorno cancela a compra ou tarifa de mesmo valor no mesmo cartão.
+- Pagamento da fatura anterior fica fora de tudo. "Total da fatura" = o que o banco cobra, com os parcelados do mês (deve bater com o total impresso na fatura). Top 5, grupos, comparativo e gráficos são só da análise, sem parcelados (parcela diferente de "Única"). Estorno cancela a compra ou tarifa de mesmo valor no mesmo cartão.
 - Combustível só vira ofensor acima do limite (R$ 400, editável). Grupo: trecho do nome do estabelecimento (regra editável); sem regra, o grupo é o próprio nome do estabelecimento.
 - Mês da fatura = mês do vencimento (o que está no nome do arquivo).
 
