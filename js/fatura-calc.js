@@ -102,6 +102,19 @@ export function grupoDe(descricao, regras) {
   return achou ? achou.grupo : nomeEstabelecimento(descricao);
 }
 
+// Trecho que a regra guarda quando a casa troca a categoria de um lançamento: o nome do estabelecimento,
+// sem o prefixo do processador (EC *, MLP*) e sem códigos do fim. É sempre um trecho do texto original,
+// então a regra volta a valer nas próximas faturas.
+const ehCodigo = (t) => t.length >= 5 && /\d/.test(t) && /[A-Z]/.test(t);
+export function chaveDaRegra(descricao) {
+  let s = norm(descricao);
+  const i = s.indexOf('*');
+  if (i > 0 && i <= 3 && s.slice(i + 1).trim()) s = s.slice(i + 1).trim();
+  const tokens = s.split(' ');
+  while (tokens.length > 1 && ehCodigo(tokens[tokens.length - 1])) tokens.pop();
+  return tokens.join(' ');
+}
+
 export const ehParcelado = (l) => !!l.parcela && l.parcela !== PARCELA_UNICA;
 
 function agrupar(itens, total) {
