@@ -12,7 +12,7 @@ Tudo em português do Brasil. Valores em R$ com vírgula decimal.
 Antes de cada commit, rode `python3 ferramentas/versao.py`: ele atualiza o mapa de versões no `index.html` para o navegador baixar os arquivos novos (sem isso, o cache do GitHub Pages segura a versão antiga).
 
 ## Abas (nesta ordem)
-Início · Orçamento · Cartão (sub-abas: Cartão fixo [padrão] e Fatura) · Receber · Análise.
+Início · Orçamento · Cartão (sub-abas: Cartão fixo [padrão] e Fatura) · Receber · Análise · Fatura (módulo separado, ver abaixo).
 
 ## Regras de negócio
 - **Disponível no mês** = saldos das contas + salários ainda não recebidos + devedores ainda não pagos − contas do Orçamento ainda não pagas.
@@ -31,6 +31,15 @@ Início · Orçamento · Cartão (sub-abas: Cartão fixo [padrão] e Fatura) · 
 - **Atalhos do iPhone**: notificação do C6 → função `registrar_compra` (token da casa; devolve `titulo` "R$ X em LOJA" para o menu). Menu: À vista | Parcelado (n vezes) | É de outra pessoa | Dividida | Não lançar. Sem resposta → "revisar". Estornos não têm notificação: botão Estornar + conferência com a fatura.
 
 - **Widget do iPhone** (app Scriptable): `ferramentas/widget-iphone.js` chama a função `resumo_widget` (token da casa no Parâmetro do widget, nunca no código). Mostra disponível, por semana e verbas.
+
+## Fatura (módulo separado)
+- Sobe o CSV ou o zip com senha que o C6 envia. Não lê nem altera compras, categorias, Orçamento nem Cartão.
+- Código: `js/fatura-calc.js` (funções puras: leitura do CSV, grupos, totais) e `js/telas/fatura.js` (tela). Tabelas: `faturas_importadas`, `fatura_lancamentos`, `fatura_regras`, `fatura_config` (`supabase/010_fatura.sql`).
+- Zip: aberto no navegador com zip.js (carregado só na hora de importar). Senha salva fica em `fatura_config`, lida só pelo login da casa; nunca no código.
+- Todos os cartões da fatura entram em todos os cálculos (total, grupos, parcelados, combustível, comparativo). Não há filtro por titular.
+- Pagamento da fatura anterior fica fora. Parcelado (parcela diferente de "Única") fica fora. Estorno cancela a compra ou tarifa de mesmo valor no mesmo cartão.
+- Combustível só vira ofensor acima do limite (R$ 400, editável). Grupo: trecho do nome do estabelecimento (regra editável); sem regra, o grupo é o próprio nome do estabelecimento.
+- Mês da fatura = mês do vencimento (o que está no nome do arquivo).
 
 ## Privacidade
 O repositório é público. Nunca colocar no código valores, saldos, salários, nomes de devedores ou finais de cartão. Dados pessoais ficam só no Supabase (o arquivo de dados iniciais é entregue ao Lucas fora do repositório).
